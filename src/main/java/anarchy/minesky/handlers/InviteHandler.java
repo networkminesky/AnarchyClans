@@ -6,6 +6,8 @@ import anarchy.minesky.core.api.dialogapi.DialogAPI;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.utils.Utils;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -51,6 +53,23 @@ public class InviteHandler {
         }
     }
 
+    public void clearInvitesForClan(String clanId) {
+        if (clanId == null) {
+            return;
+        }
+        activeInvites.entrySet().removeIf(entry -> {
+            Clan invitedClan = entry.getValue();
+            if (invitedClan != null && clanId.equals(invitedClan.getId())) {
+                ScheduledTask task = inviteTasks.remove(entry.getKey());
+                if (task != null) {
+                    task.cancel();
+                }
+                return true;
+            }
+            return false;
+        });
+    }
+
     public void sendInvite(Player invited, Clan clan) {
         if (invited == null || clan == null) return;
 
@@ -82,12 +101,15 @@ public class InviteHandler {
         invited.playSound(invited.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
 
         if (isBedrock(invited)) {
-            MineSkyDialog.builder()
-                    .title("&fConvite de Clã")
-                    .body(text + "\n\n&7Deseja se juntar a este clã?")
-                    .button("&aAceitar", p -> p.performCommand("clan aceitar"))
-                    .cancelButton("&cRecusar", p -> p.performCommand("clan rejeitar"))
-                    .show(invited);
+            String body = sc(MUTED, "Convite para ")
+                    + c(TEXT, clan.getName() + " ") + tagBracket(cleanTag);
+            MineSkyDialog.Builder dialog = MineSkyDialog.builder()
+                    .title(sc(TEXT, "Convite de Clã"))
+                    .multiActionColumns(2);
+            dialogBody(dialog, body);
+            dialog.button(confirmPositive("Aceitar", p -> p.performCommand("clan aceitar")));
+            dialog.cancelButton(sc(DANGER, "Recusar"), p -> p.performCommand("clan rejeitar"));
+            dialog.show(invited);
             return;
         }
 

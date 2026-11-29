@@ -1,4 +1,9 @@
+.gemini/
+.agents/
+.zed/
+.idea/
 build/
 .gradle
 /bin
 */bin
+gradle-local.properties

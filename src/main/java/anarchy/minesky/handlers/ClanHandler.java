@@ -2,6 +2,7 @@ package anarchy.minesky.handlers;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.data.Clan;
+import anarchy.minesky.data.MemberData;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.utils.Utils;
 import com.mongodb.client.MongoCollection;
@@ -53,18 +54,18 @@ public class ClanHandler {
         String tag = meta.getString("tag");
         if (tag != null) tag = Utils.toSmallCaps(tag);
 
+        UUID leaderUuid = UUID.fromString(doc.getString("leader"));
         Clan clan = new Clan(
                 id,
                 meta.getString("name"),
                 tag,
-                UUID.fromString(doc.getString("leader")),
+                leaderUuid,
                 meta.getInteger("level", 0),
                 meta.getDouble("xp") != null ? meta.getDouble("xp") : 0.0,
                 meta.getInteger("balance", 0)
         );
 
         clan.setDescription(meta.getString("description"));
-        clan.setBase(Utils.deserializeLocation(meta.getString("base")));
         if (meta.containsKey("banner-item")) {
             clan.setBanner(Utils.decodeItem(meta.getString("banner-item")));
         }
@@ -87,7 +88,23 @@ public class ClanHandler {
         List<String> allies = doc.getList("allies", String.class);
         if (allies != null) allies.forEach(clan::addAlly);
 
+        ensureLeaderMember(clan, leaderUuid);
+
         return clan;
+    }
+
+    private static void ensureLeaderMember(Clan clan, UUID leaderUuid) {
+        if (leaderUuid == null) {
+            return;
+        }
+        if (!clan.getMembers().containsKey(leaderUuid)) {
+            clan.addMember(leaderUuid, ClanRoles.LEADER, 0, System.currentTimeMillis());
+        } else {
+            MemberData data = clan.getMemberData(leaderUuid);
+            if (data != null && clan.getLeader().equals(leaderUuid)) {
+                data.setRole(ClanRoles.LEADER);
+            }
+        }
     }
 
     private static Document clanToDoc(Clan c) {
@@ -104,7 +121,6 @@ public class ClanHandler {
                 .append("level", c.getLevel())
                 .append("xp", c.getXp())
                 .append("balance", c.getBalance())
-                .append("base", Utils.serializeLocation(c.getBase()))
                 .append("banner-item", c.getBanner() != null ? Utils.encodeItem(c.getBanner()) : null);
 
         return new Document("_id", c.getId())
@@ -119,6 +135,52 @@ public class ClanHandler {
         if (c == null) return;
         dirtyClans.add(c.getId());
         flushDirty();
+    }
+
+    /**
+     * Grava um clã no MongoDB imediatamente (fila serializada no {@link #DB_EXECUTOR}).
+     */
+    public static void saveClanImmediately(Clan c) {
+        if (c == null || coll == null) {
+            return;
+        }
+        String id = c.getId();
+        dirtyClans.remove(id);
+        DB_EXECUTOR.execute(() -> writeOneClan(id));
+    }
+
+    private static void writeOneClan(String id) {
+        Clan c = clans.get(id);
+        if (c == null || coll == null) {
+            return;
+        }
+        try {
+            coll.replaceOne(
+                    new Document("_id", id),
+                    clanToDoc(c),
+                    new ReplaceOptions().upsert(true)
+            );
+        } catch (Exception e) {
+            AnarchyClans.l.severe("Erro ao salvar clã '" + id + "' imediatamente: " + e.getMessage());
+            dirtyClans.add(id);
+        }
+    }
+
+    public static void awaitPendingWrites() {
+        if (coll == null) {
+            return;
+        }
+        try {
+            DB_EXECUTOR.submit(() -> {
+                if (!dirtyClans.isEmpty()) {
+                    Set<String> pending = new HashSet<>(dirtyClans);
+                    dirtyClans.removeAll(pending);
+                    performBulkWrite(pending);
+                }
+            }).get(30, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            AnarchyClans.l.severe("Falha ao aguardar escritas pendentes: " + e.getMessage());
+        }
     }
 
     public static void saveClans() {
@@ -268,7 +330,7 @@ public class ClanHandler {
     public static void createClan(String id, String name, String tag, Player lider) {
         Clan clan = new Clan(id, name, tag, lider.getUniqueId(), 0, 0, 0);
         clans.put(id, clan);
-        saveClan(clan);
+        saveClanImmediately(clan);
 
         var locator = AnarchyClans.getInstance().getLocator();
         if (locator != null) locator.updatePlayer(lider);
@@ -288,6 +350,11 @@ public class ClanHandler {
 
         Utils.removeClansAlliesAndRivalsOnDelete(clan);
 
+        var invites = AnarchyClans.getInstance().getInviteHandler();
+        if (invites != null) {
+            invites.clearInvitesForClan(clan.getId());
+        }
+
         clans.remove(id);
         dirtyClans.remove(id);
 
@@ -303,6 +370,12 @@ public class ClanHandler {
     }
 
     public static void addAlly(Clan clan, Clan ally, Player player) {
+        if (clan == null || ally == null || clan.getId().equals(ally.getId())) {
+            return;
+        }
+        if (clan.isRival(ally) || ally.isRival(clan)) {
+            return;
+        }
         clan.addAlly(ally.getId());
         ally.addAlly(clan.getId());
 
@@ -327,6 +400,12 @@ public class ClanHandler {
     }
 
     public static void addRival(Clan clan, Clan rival, Player player) {
+        if (clan == null || rival == null || clan.getId().equals(rival.getId())) {
+            return;
+        }
+        if (clan.isAlly(rival) || rival.isAlly(clan)) {
+            return;
+        }
         clan.addRival(rival.getId());
         rival.addRival(clan.getId());
 
@@ -355,20 +434,39 @@ public class ClanHandler {
         if (locator != null) locator.updateBetweenClans(clanA, clanB);
     }
 
-    public static void addMember(Player player, Clan clan) {
-        clan.addMember(player.getUniqueId(), ClanRoles.RECRUIT, 0, System.currentTimeMillis());
-        saveClan(clan);
+    public static boolean tryAddMember(Player player, Clan clan) {
+        if (player == null || clan == null) {
+            return false;
+        }
+        synchronized (clan) {
+            if (getClanByPlayer(player.getUniqueId()) != null) {
+                return false;
+            }
+            if (ClanHandler.getClanByID(clan.getId()) == null) {
+                return false;
+            }
+            if (clan.getMembers().size() >= clan.getMemberLimit()) {
+                return false;
+            }
+            clan.addMember(player.getUniqueId(), ClanRoles.RECRUIT, 0, System.currentTimeMillis());
+        }
+        saveClanImmediately(clan);
 
         var locator = AnarchyClans.getInstance().getLocator();
         if (locator != null) {
             locator.updatePlayer(player);
             locator.updateClan(clan);
         }
+        return true;
+    }
+
+    public static void addMember(Player player, Clan clan) {
+        tryAddMember(player, clan);
     }
 
     public static void removeMember(UUID uuid, Clan clan) {
         clan.removeMember(uuid);
-        saveClan(clan);
+        saveClanImmediately(clan);
 
         var locator = AnarchyClans.getInstance().getLocator();
         if (locator != null) {
@@ -491,12 +589,12 @@ public class ClanHandler {
 
         String formattedMessage;
         if (allies) {
-            formattedMessage = Utils.c("&b[Aliança] &8[&b" + tag + "&8] &8[&7" + role + "&8] &f" + name + "&7: &f" + message);
+            formattedMessage = Utils.c("&b[Aliança] &8[&b" + tag + "&8] &8[&7" + role + "&8] &f" + name + "&7: &f") + message;
         } else {
-            formattedMessage = Utils.c("&a[Clã] &8[&7" + role + "&8] &f" + name + "&7: &f" + message);
+            formattedMessage = Utils.c("&a[Clã] &8[&7" + role + "&8] &f" + name + "&7: &f") + message;
         }
 
-        String spyMessage = Utils.c("&7[SPY] " + (allies ? "&b[Aliança] &8[" + tag + "]" : "&a[Clã] &8[" + tag + "]") + " &7" + name + "&8: &f" + message);
+        String spyMessage = Utils.c("&7[SPY] " + (allies ? "&b[Aliança] &8[" + tag + "]" : "&a[Clã] &8[" + tag + "]") + " &7" + name + "&8: &f") + message;
         String consoleLog = "[SPY] " + (allies ? "[ALIANÇA]" : "[CLÃ]") + " [" + Utils.getTag(tag) + "] " + name + ": " + message;
 
         for (UUID uuid : recipients) {
@@ -529,6 +627,7 @@ public class ClanHandler {
     }
 
     public void close() {
+        awaitPendingWrites();
         saveAllSync();
 
         DB_EXECUTOR.shutdown();

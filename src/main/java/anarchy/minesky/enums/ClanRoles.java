@@ -122,4 +122,20 @@ public enum ClanRoles {
     public static String getLabelRole(ClanRoles role) {
         return role != null ? role.getLabel() : "";
     }
+
+  /** Cargo imediatamente acima (maior autoridade), ou {@code null} se já for líder. */
+    public static ClanRoles roleAbove(ClanRoles current) {
+        if (current == null || current.ordinal() <= LEADER.ordinal()) {
+            return null;
+        }
+        return VALUES[current.ordinal() - 1];
+    }
+
+    /** Cargo imediatamente abaixo (menor autoridade), ou {@code null} se já for recruta. */
+    public static ClanRoles roleBelow(ClanRoles current) {
+        if (current == null || current.ordinal() >= RECRUIT.ordinal()) {
+            return null;
+        }
+        return VALUES[current.ordinal() + 1];
+    }
 }

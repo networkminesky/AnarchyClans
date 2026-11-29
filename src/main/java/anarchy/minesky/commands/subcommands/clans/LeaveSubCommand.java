@@ -3,6 +3,8 @@ package anarchy.minesky.commands.subcommands.clans;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.data.Clan;
@@ -66,23 +68,16 @@ public class LeaveSubCommand extends SubCommand {
 //        var warHandler = AnarchyClans.getInstance().getWarHandler();
 //        boolean inWar = warHandler != null && warHandler.isClanInActiveWar(clan.getId());
 
-        StringBuilder body = new StringBuilder();
-        body.append("&7Tem certeza de que deseja sair do clã &f").append(clan.getName())
-                .append(" &8[").append(clan.getTag()).append("&8]&7?\n\n");
+        String body = sc(MUTED, "Sair de ")
+                + c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag())
+                + "\n" + sc(MUTED, "Você perderá cargo e benefícios do clã.");
 
-//        if (inWar) {
-//            body.append("&cAVISO CRÍTICO:\n")
-//                    .append("&cSeu clã está em guerra! Sair agora fará você se tornar um TRAIDOR GLOBAL!\n\n");
-//        }
-
-        body.append("&7Você perderá seu cargo, base e todos os benefícios do clã.");
-
-        MineSkyDialog.builder()
-                .title("&cAbandonar Clã")
-                .body(body.toString())
-                .button("&cConfirmar Saída", p -> handleLeave(p, clan))
-                .cancelButton("&7Cancelar", p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f))
-                .show(player);
+        MineSkyDialog.Builder dialog = MineSkyDialog.builder()
+                .title(sc(DANGER, "Abandonar Clã"));
+        dialogBody(dialog, body);
+        dialog.button(confirmDanger("Confirmar", p -> handleLeave(p, clan)));
+        dialog.cancelButton(sc(MUTED, "Cancelar"), p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f));
+        dialog.show(player);
     }
 
     private void handleLeave(Player player, Clan clan) {

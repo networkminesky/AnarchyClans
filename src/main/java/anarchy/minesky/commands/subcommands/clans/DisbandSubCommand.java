@@ -3,6 +3,8 @@ package anarchy.minesky.commands.subcommands.clans;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
@@ -67,14 +69,16 @@ public class DisbandSubCommand extends SubCommand {
     }
 
     private void openConfirmDialog(Player player, Clan clan) {
-        MineSkyDialog.builder()
-                .title("&cDissolver Clã")
-                .body("&7Tem certeza de que deseja acabar com o clã &f" + clan.getName() + " &8[" + clan.getTag() + "&8]&7?\n\n"
-                        + "&cEsta ação é permanente e irreversível!\n"
-                        + "&cTodos os membros, base, saldo e estatísticas serão apagados.")
-                .button("&cConfirmar Dissolução", p -> handleDisband(p, clan))
-                .cancelButton("&7Cancelar", p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f))
-                .show(player);
+        String body = sc(MUTED, "Dissolver ")
+                + c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag())
+                + "\n" + sc(DANGER, "Ação permanente e irreversível.");
+
+        MineSkyDialog.Builder dialog = MineSkyDialog.builder()
+                .title(sc(DANGER, "Dissolver Clã"));
+        dialogBody(dialog, body);
+        dialog.button(confirmDanger("Confirmar", p -> handleDisband(p, clan)));
+        dialog.cancelButton(sc(MUTED, "Cancelar"), p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f));
+        dialog.show(player);
     }
 
     private void handleDisband(Player player, Clan clan) {

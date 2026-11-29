@@ -8,7 +8,6 @@ import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.handlers.requests.ClanRequestHandler;
 import anarchy.minesky.handlers.requests.ClanRequestType;
-import anarchy.minesky.handlers.requests.ReagroupHandler;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
@@ -28,7 +27,7 @@ public class AcceptSubCommand extends SubCommand {
 
     @Override
     public String getDescription() {
-        return "Aceita convites, alianças, paz ou reagrupamentos";
+        return "Aceita convites, alianças ou pedidos de paz";
     }
 
     @Override
@@ -54,20 +53,13 @@ public class AcceptSubCommand extends SubCommand {
 
         ClanRequestHandler allyHandler = plugin.getRequestManager().getHandler(ClanRequestType.ALLY);
         ClanRequestHandler rivalHandler = plugin.getRequestManager().getHandler(ClanRequestType.RIVAL);
-        ReagroupHandler reagroupHandler = plugin.getReagroupHandler();
 
         boolean hasInvite = plugin.getInviteHandler().hasInvite(playerId);
         boolean hasAllyRequest = ownClan != null && allyHandler.hasRequest(ownClan);
         boolean hasRivalRequest = ownClan != null && rivalHandler.hasRequest(ownClan);
-        boolean hasReagroup = reagroupHandler.hasRequest(playerId);
 
-        if (!hasInvite && !hasAllyRequest && !hasRivalRequest && !hasReagroup) {
+        if (!hasInvite && !hasAllyRequest && !hasRivalRequest) {
             sendError(player, "&cVocê não tem pedidos pendentes.");
-            return;
-        }
-
-        if (hasReagroup) {
-            reagroupHandler.accept(player);
             return;
         }
 
@@ -121,26 +113,20 @@ public class AcceptSubCommand extends SubCommand {
                 return;
             }
 
-//            var traitorHandler = plugin.getTraitorHandler();
-//            if (traitorHandler != null && traitorHandler.isTraitor(playerId)) {
-//                sendError(player, "&cVocê é um traidor e não pode entrar em clãs.");
-//                return;
-//            }
-
             Clan clan = plugin.getInviteHandler().getInviteClan(playerId);
-            if (clan == null) {
+            if (clan == null || ClanHandler.getClanByID(clan.getId()) == null) {
                 plugin.getInviteHandler().removeInvite(playerId);
                 sendError(player, "&cO clã do convite não existe mais.");
                 return;
             }
 
-            if (clan.getMembers().size() >= clan.getMemberLimit()) {
+            clan = ClanHandler.getClanByID(clan.getId());
+            if (!ClanHandler.tryAddMember(player, clan)) {
                 plugin.getInviteHandler().removeInvite(playerId);
                 sendError(player, "&cO clã atingiu o limite de membros (" + clan.getMemberLimit() + ").");
                 return;
             }
 
-            ClanHandler.addMember(player, clan);
             plugin.getInviteHandler().removeInvite(playerId);
             AnarchyClans.l.info("[Clãs] " + player.getName() + " aceitou o convite do clã " + clan.getName());
             Bukkit.broadcastMessage(Utils.c("&b" + player.getName() + " &7entrou para o clã &f" + clan.getName() + " &8[" + clan.getTag() + "&8]"));

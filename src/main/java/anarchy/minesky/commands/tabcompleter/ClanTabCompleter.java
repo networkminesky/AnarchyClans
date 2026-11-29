@@ -45,8 +45,6 @@ public class ClanTabCompleter implements TabCompleter {
                 yield switch (sub) {
                     case "membros" -> match(args[1], Utils.getClansTags());
                     case "banco" -> match(args[1], List.of("depositar", "sacar", "saldo"));
-                    case "reagrupar" -> match(args[1], List.of("base"));
-                    case "base" -> match(args[1], List.of("setar", "teleportar"));
                     case "convidar" -> match(args[1], Utils.getOnlinePlayerNames());
                     case "aliado", "rival" -> match(args[1], List.of("adicionar", "remover", "lista"));
                     case "promover", "rebaixar", "expulsar", "confiar" ->

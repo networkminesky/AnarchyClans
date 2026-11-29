@@ -1,19 +1,18 @@
 package anarchy.minesky.dialogs;
 
+import anarchy.minesky.core.api.dialogapi.DialogButton;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.data.MemberData;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
-import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.*;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class PlayerListDialog {
     private static final int PLAYERS_PER_PAGE = 5;
@@ -26,11 +25,11 @@ public class PlayerListDialog {
         List<PlayerEntry> entries = buildPlayerRanking();
 
         if (entries.isEmpty()) {
-            MineSkyDialog.builder()
-                    .title("&fRanking de Jogadores")
-                    .body("&7Nenhum jogador registrado no momento.")
-                    .cancelButton("&7Voltar", ClanDialog::open)
-                    .show(player);
+            MineSkyDialog.Builder empty = MineSkyDialog.builder()
+                    .title(sc(TEXT, "Jogadores"));
+            dialogBody(empty, sc(MUTED, "Nenhum jogador registrado no momento."));
+            exitBack(empty, ClanDialog::open);
+            empty.show(player);
             return;
         }
 
@@ -41,65 +40,77 @@ public class PlayerListDialog {
         int start = (currentPage - 1) * PLAYERS_PER_PAGE;
         int end = Math.min(start + PLAYERS_PER_PAGE, totalPlayers);
 
-        StringBuilder body = new StringBuilder();
-        body.append("&7Ranking de jogadores do servidor &8(")
-                .append(totalPlayers).append(" encontrados)&7:\n\n");
-
-        for (int i = start; i < end; i++) {
-            PlayerEntry pe = entries.get(i);
-            String clanTag = pe.clan != null ? " &8[" + pe.clan.getTag() + "&8]" : " &7[Sem Clã]";
-            String status = pe.isOnline ? "&a●" : "&7○";
-
-            body.append("&e#").append(i + 1).append(" ")
-                    .append(status).append(" &f").append(pe.name)
-                    .append(clanTag).append("\n")
-                    .append("   &7Kills: &a").append(pe.kills)
-                    .append(" &7| Cargo: &f").append(pe.role != null ? ClanRoles.getLabelRole(pe.role) : "Nenhum")
-                    .append("\n\n");
-        }
-
-        body.append("&7Clique em um jogador para ver o perfil completo:");
+        String body = sc(MUTED, "Ranking")
+                + c(DIVIDER, " • ")
+                + c(TEXT, String.valueOf(totalPlayers) + " ")
+                + sc(MUTED, "jogadores")
+                + "\n"
+                + sc(MUTED, "Passe o mouse para ver detalhes");
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title("&fJogadores &8(Pág. " + currentPage + "/" + totalPages + ")")
-                .body(body.toString());
+                .title(pageTitle("Jogadores", currentPage, totalPages))
+                .multiActionColumns(2);
+        dialogBody(dialog, body);
 
         for (int i = start; i < end; i++) {
             PlayerEntry pe = entries.get(i);
-            String label = (pe.isOnline ? "&a" : "&7") + pe.name + (pe.clan != null ? " &8[" + pe.clan.getTag() + "&8]" : "");
-            dialog.button(label, p -> openPlayerProfile(p, pe, currentPage));
+            int rank = i + 1;
+
+            String label = c(ACCENT, "#" + rank + " ")
+                    + c(TEXT, pe.name);
+            if (pe.clan != null) {
+                label += " " + tagBracket(pe.clan.getTag());
+            }
+
+            String clanLine = pe.clan != null
+                    ? c(TEXT, pe.clan.getName() + " ") + tagBracket(pe.clan.getTag())
+                    : c(DANGER, "Sem Clã");
+            String role = pe.role != null ? ClanRoles.getLabelRole(pe.role) : "Nenhum";
+
+            String tooltip = c(TEXT, pe.name)
+                    + "\n" + sc(MUTED, "Clã: ") + clanLine
+                    + "\n" + sc(MUTED, "Cargo: ") + c(TEXT, role)
+                    + "\n" + sc(MUTED, "Kills: ") + c(POSITIVE, String.valueOf(pe.kills))
+                    + "\n" + sc(ACCENT, "Clique para ver o perfil");
+
+            dialog.button(DialogButton.builder()
+                    .label(label)
+                    .tooltip(tooltip)
+                    .width(BUTTON_WIDTH)
+                    .onClick(p -> openPlayerProfile(p, pe, currentPage))
+                    .build());
         }
 
         if (currentPage > 1) {
-            dialog.button("&7← Anterior", p -> open(p, currentPage - 1));
+            dialog.button(pagePrev(p -> open(p, currentPage - 1)));
         }
-
         if (currentPage < totalPages) {
-            dialog.button("&7Próxima →", p -> open(p, currentPage + 1));
+            dialog.button(pageNext(p -> open(p, currentPage + 1)));
         }
 
-        dialog.cancelButton("&cVoltar", ClanDialog::open);
-
+        exitBack(dialog, ClanDialog::open);
         dialog.show(player);
     }
 
     public static void openPlayerProfile(Player viewer, PlayerEntry target, int returnPage) {
-        StringBuilder body = new StringBuilder();
-        body.append("&7• Jogador: &f").append(target.name).append("\n");
-        body.append("&7• Status: ").append(target.isOnline ? "&aOnline" : "&cOffline").append("\n");
-        body.append("&7• Clã: ").append(target.clan != null
-                ? "&b" + target.clan.getName() + " &8[" + target.clan.getTag() + "&8]"
-                : "&cSem Clã").append("\n");
-        body.append("&7• Cargo: &f").append(target.role != null ? ClanRoles.getLabelRole(target.role) : "Nenhum").append("\n");
-        body.append("&7• Abates no Clã: &a").append(target.kills).append("\n");
+        String clanLine = target.clan != null
+                ? c(TEXT, target.clan.getName() + " ") + tagBracket(target.clan.getTag())
+                : c(DANGER, "Sem Clã");
+        String role = target.role != null ? ClanRoles.getLabelRole(target.role) : "Nenhum";
+        String status = target.isOnline ? c(POSITIVE, "Online") : c(DANGER, "Offline");
 
-        MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title("&fPerfil &8[" + target.name + "&8]")
-                .body(body.toString())
-                .bodyItem(getPlayerHead(target.uuid, target.name)) // Renderiza a cabeça do jogador
-                .cancelButton("&7Voltar à Lista", p -> open(p, returnPage));
+        String line1 = c(TEXT, target.name) + c(DIVIDER, " • ") + status;
+        String line2 = sc(MUTED, "Clã: ") + clanLine;
+        String line3 = sc(MUTED, "Cargo: ") + c(TEXT, role)
+                + c(DIVIDER, "  •  ")
+                + sc(MUTED, "Kills: ") + c(POSITIVE, String.valueOf(target.kills));
+        String body = line1 + "\n" + line2 + "\n" + line3;
 
-        dialog.show(viewer);
+        MineSkyDialog.Builder profile = MineSkyDialog.builder()
+                .title(sc(TEXT, "Perfil") + c(MUTED, " · ") + c(TEXT, target.name));
+        dialogBody(profile, body);
+        exitBack(profile, p -> open(p, returnPage));
+        profile.show(viewer);
     }
 
     private static List<PlayerEntry> buildPlayerRanking() {
@@ -138,21 +149,6 @@ public class PlayerListDialog {
         return list;
     }
 
-    private static ItemStack getPlayerHead(UUID uuid, String name) {
-        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta meta = (SkullMeta) head.getItemMeta();
-        if (meta != null) {
-            try {
-                meta.setPlayerProfile(Bukkit.createProfile(uuid, name));
-            } catch (Throwable t) {
-                meta.setOwningPlayer(Bukkit.getOfflinePlayer(uuid));
-            }
-            meta.setDisplayName(Utils.c("&e" + name));
-            head.setItemMeta(meta);
-        }
-        return head;
-    }
-
     public static class PlayerEntry {
         private final UUID uuid;
         private final String name;
@@ -170,8 +166,13 @@ public class PlayerListDialog {
             this.isOnline = isOnline;
         }
 
-        public int getKills() { return kills; }
-        public boolean isOnline() { return isOnline; }
+        public int getKills() {
+            return kills;
+        }
+
+        public boolean isOnline() {
+            return isOnline;
+        }
     }
 
     public static void openMainMenu(Player player) {

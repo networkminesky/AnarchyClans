@@ -8,6 +8,8 @@ import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.utils.Utils;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -113,12 +115,15 @@ public class ClanRequestHandler {
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
 
             if (isBedrock(player)) {
-                MineSkyDialog.builder()
-                        .title("&fPedido de " + actionName)
-                        .body(text + "\n\n&7Escolha uma opção:")
-                        .button("&aAceitar", p -> p.performCommand("clan aceitar"))
-                        .cancelButton("&cRecusar", p -> p.performCommand("clan rejeitar"))
-                        .show(player);
+                String body = sc(MUTED, "Pedido de ") + c(TEXT, actionName)
+                        + "\n" + c(TEXT, requester.getName() + " ") + tagBracket(cleanTag);
+                MineSkyDialog.Builder dialog = MineSkyDialog.builder()
+                        .title(sc(ACCENT, "Pedido de " + actionName))
+                        .multiActionColumns(2);
+                dialogBody(dialog, body);
+                dialog.button(confirmPositive("Aceitar", p -> p.performCommand("clan aceitar")));
+                dialog.cancelButton(sc(DANGER, "Recusar"), p -> p.performCommand("clan rejeitar"));
+                dialog.show(player);
                 return;
             }
 

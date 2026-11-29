@@ -14,7 +14,6 @@ import anarchy.minesky.handlers.ClanLocatorHandler;
 import anarchy.minesky.listeners.PlayerStatsListener;
 import anarchy.minesky.handlers.InviteHandler;
 import anarchy.minesky.handlers.requests.ClanRequestManager;
-import anarchy.minesky.handlers.requests.ReagroupHandler;
 import anarchy.minesky.hooks.AnarchycPlaceholder;
 import anarchy.minesky.hooks.ClansPlaceholder;
 import com.mongodb.client.MongoCollection;
@@ -37,7 +36,6 @@ public final class AnarchyClans extends JavaPlugin {
 
     public ClanHandler handler;
     private InviteHandler inviteHandler;
-    private ReagroupHandler reagroupHandler;
     private ClanRequestManager requestManager;
     private ClanLocatorHandler locator;
     private ClansPlaceholder clansPlaceholder;
@@ -58,7 +56,6 @@ public final class AnarchyClans extends JavaPlugin {
         }
         this.handler = new ClanHandler();
         this.inviteHandler = new InviteHandler(this);
-        this.reagroupHandler = new ReagroupHandler(this);
         this.requestManager = new ClanRequestManager(this);
         this.locator = new ClanLocatorHandler(this);
         this.locator.syncAllOnlinePlayers();
@@ -167,10 +164,6 @@ public final class AnarchyClans extends JavaPlugin {
 
     public InviteHandler getInviteHandler() {
         return inviteHandler;
-    }
-
-    public ReagroupHandler getReagroupHandler() {
-        return reagroupHandler;
     }
 
     public ClanRequestManager getRequestManager() {

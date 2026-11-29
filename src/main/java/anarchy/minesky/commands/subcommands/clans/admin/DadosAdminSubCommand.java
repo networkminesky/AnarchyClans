@@ -83,7 +83,6 @@ public class DadosAdminSubCommand extends SubCommand {
                 clan.setLevel(0);
                 clan.setXP(0.0);
                 clan.setBalance(0);
-                clan.setBase(null);
                 ClanHandler.saveClan(clan);
 
                 AnarchyClans.l.info("[ADMIN] " + admin.getName() + " resetou os dados do clã " + clan.getName());

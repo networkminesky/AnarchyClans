@@ -1,17 +1,20 @@
 package anarchy.minesky.dialogs;
 
+import anarchy.minesky.core.api.dialogapi.DialogButton;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.utils.ClanSecurity;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
-import java.text.DecimalFormat;
+import java.util.OptionalInt;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class ClanInfoDialog {
-    private static final DecimalFormat DF = new DecimalFormat("0.#");
 
     public static void open(Player player) {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
@@ -21,88 +24,140 @@ public class ClanInfoDialog {
             return;
         }
 
+        final String clanId = clan.getId();
+
         OfflinePlayer leader = Bukkit.getOfflinePlayer(clan.getLeader());
         String leaderName = leader.getName() != null ? leader.getName() : "Desconhecido";
-        String roleName = ClanRoles.getLabelRole(clan.getRole(player.getUniqueId()));
-        boolean isLeader = clan.getLeader().equals(player.getUniqueId());
+        String line1 = c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag());
+        String line2 = sc(POSITIVE, "Nível ") + c(POSITIVE, String.valueOf(clan.getLevel()))
+                + sc(MUTED, " (" + formatCompact(clan.getXp()) + "/" + formatCompact(clan.xpRequiredForNextLevel()) + " ")
+                + sc(MUTED, "xp") + c(MUTED, ")");
+        String line3 = sc(MUTED, "Líder ") + c(TEXT, leaderName)
+                + divider()
+                + sc(MUTED, "Membros ") + c(TEXT, membersCount(clan));
+        String line4 = sc(MUTED, "Banco ") + c(POSITIVE, formatMoney(clan.getBalance()))
+                + divider()
+                + sc(MUTED, "Aliados ") + c(ACCENT, String.valueOf(clan.getAllies().size()))
+                + divider()
+                + sc(MUTED, "Rivais ") + c(DANGER, String.valueOf(clan.getRivals().size()));
 
-        StringBuilder body = new StringBuilder();
-        body.append("&7• Nome: &f").append(clan.getName()).append(" &8[").append(clan.getTag()).append("&8]\n");
-        body.append("&7• Líder: &f").append(leaderName).append("\n");
-        body.append("&7• Seu Cargo: &f").append(roleName).append("\n");
-        body.append("&7• Nível: &a").append(clan.getLevel()).append(" &7(&b").append(DF.format(clan.getXp()))
-                .append("&7/&b").append(DF.format(clan.xpRequiredForNextLevel())).append(" XP&7)\n");
-        body.append("&7• Saldo do Banco: &a$").append(clan.getBalance()).append("\n");
-        body.append("&7• Membros: &f").append(ClanHandler.getOnlineMembers(clan)).append("\n");
-        body.append("&7• Aliados: &b").append(clan.getAllies().size()).append(" &7| Rivais: &c").append(clan.getRivals().size()).append("\n\n");
-        body.append("&7Selecione uma ação abaixo:");
+        String body = line1 + "\n" + line2 + "\n" + line3 + "\n" + line4;
+        String title = sc(TEXT, "Gerenciar Clã ") + tagBracket(clan.getTag());
+
+        String bankLabel = sc(POSITIVE, "Banco") + c(POSITIVE, " (" + formatMoney(clan.getBalance()) + ")");
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title("&fGerenciar Clã &8[" + clan.getTag() + "&8]")
-                .body(body.toString());
+                .title(title)
+                .multiActionColumns(2);
+        dialogBody(dialog, body);
 
-        if (clan.getBanner() != null && !clan.getBanner().getType().isAir()) {
-            dialog.bodyItem(clan.getBanner());
-        }
+        dialog.button(button("Membros", TEXT, p -> {
+            if (ClanDialogGuards.requireMember(p, clanId) != null) {
+                ClanMembersDialog.open(p);
+            }
+        }));
+        dialog.button(button("Editar", TEXT, p -> {
+            if (ClanDialogGuards.requireMember(p, clanId) != null) {
+                p.performCommand("clan editar");
+            }
+        }));
+        dialog.button(DialogButton.builder()
+                .label(bankLabel)
+                .width(BUTTON_WIDTH)
+                .onClick(p -> {
+                    Clan current = ClanDialogGuards.requireMember(p, clanId);
+                    if (current != null) {
+                        openBankDialog(p, current);
+                    }
+                })
+                .build());
+        dialog.button(button("Aliados & Rivais", ACCENT, p -> {
+            Clan current = ClanDialogGuards.requireMember(p, clanId);
+            if (current != null && ClanDialogGuards.requireRole(p, current, role -> ClanRoles.isLeaders(role))) {
+                openRelationsDialog(p, current);
+            }
+        }));
+        dialog.button(button("Abandonar Clã", DANGER, p -> {
+            if (ClanDialogGuards.requireMember(p, clanId) != null) {
+                p.performCommand("clan sair");
+            }
+        }));
+        dialog.button(button("Dissolver Clã", DANGER, p -> {
+            Clan current = ClanDialogGuards.requireMember(p, clanId);
+            if (current != null && ClanDialogGuards.requireRole(p, current, role -> ClanRoles.isLeaders(role))) {
+                p.performCommand("clan acabar");
+            }
+        }));
 
-        dialog.button("&fMembros", p -> p.performCommand("clan membros"));
-        dialog.button("&fEditar", p -> p.performCommand("clan editar"));
-        dialog.button("&fBase", p -> p.performCommand("clan base teleportar"));
-        dialog.button("&fSetar Base", p -> p.performCommand("clan base setar"));
-        dialog.button("&fReagrupar", p -> p.performCommand("clan reagrupar"));
-        dialog.button("&fFogo Amigo", p -> p.performCommand("clan fogo-amigo"));
-
-        dialog.button("&aBanco ($)", p -> openBankDialog(p, clan));
-        dialog.button("&bAliados & Rivais", p -> openRelationsDialog(p, clan));
-
-        dialog.button("&cAbandonar Clã", p -> p.performCommand("clan sair"));
-
-        if (isLeader) {
-            dialog.button("&4Dissolver Clã", p -> p.performCommand("clan acabar"));
-        }
-
-        dialog.cancelButton("&7Voltar", ClanDialog::open);
-
+        exitBack(dialog, ClanDialog::open);
         dialog.show(player);
     }
 
     public static void openBankDialog(Player player, Clan clan) {
-        MineSkyDialog.builder()
-                .title("&fBanco do Clã")
-                .body("&7Saldo atual no cofre: &a$" + clan.getBalance() + "\n&7Digite o valor desejado no campo abaixo:")
-                .textInput("amount", "Valor:", "Ex: 1000", "")
-                .button("&aDepositar", (p, response) -> {
-                    String amount = response.getText("amount");
-                    if (amount != null && !amount.isBlank()) {
-                        p.performCommand("clan banco depositar " + amount.trim());
+        final String clanId = clan.getId();
+        String body = sc(MUTED, "Saldo: ") + c(POSITIVE, formatMoney(clan.getBalance()))
+                + "\n" + sc(MUTED, "Informe o valor no campo abaixo.");
+
+        MineSkyDialog.Builder bank = MineSkyDialog.builder()
+                .title(sc(TEXT, "Banco do Clã"))
+                .multiActionColumns(2);
+        dialogBody(bank, body);
+        bank
+                .textInput("amount", sc(TEXT, "Valor"), "Ex: 1000", "")
+                .button(inputButton("Depositar", POSITIVE, (p, response) -> {
+                    Clan current = ClanDialogGuards.requireMember(p, clanId);
+                    if (current == null) {
+                        return;
                     }
-                })
-                .button("&cSacar", (p, response) -> {
-                    String amount = response.getText("amount");
-                    if (amount != null && !amount.isBlank()) {
-                        p.performCommand("clan banco sacar " + amount.trim());
+                    OptionalInt amount = ClanSecurity.parseBankAmount(response.getText("amount"));
+                    if (amount.isEmpty()) {
+                        return;
                     }
-                })
-                .cancelButton("&7Voltar", ClanInfoDialog::open)
-                .show(player);
+                    p.performCommand("clan banco depositar " + amount.getAsInt());
+                }))
+                .button(inputButton("Sacar", DANGER, (p, response) -> {
+                    Clan current = ClanDialogGuards.requireMember(p, clanId);
+                    if (current == null || !ClanDialogGuards.requireRole(p, current, role -> ClanRoles.isLeaders(role))) {
+                        return;
+                    }
+                    OptionalInt amount = ClanSecurity.parseBankAmount(response.getText("amount"));
+                    if (amount.isEmpty()) {
+                        return;
+                    }
+                    p.performCommand("clan banco sacar " + amount.getAsInt());
+                }));
+        exitBack(bank, ClanInfoDialog::open);
+        bank.show(player);
     }
 
     public static void openRelationsDialog(Player player, Clan clan) {
-        MineSkyDialog.builder()
-                .title("&fAliados e Rivais")
-                .body("&7Digite a tag do clã alvo para adicionar ou remover alianças/rivalidades:")
-                .textInput("tag", "Tag do Clã:", "Ex: TAG", "")
-                .button("&b+ Adicionar Aliado", (p, res) -> executeRelationCommand(p, "aliado adicionar", res.getText("tag")))
-                .button("&7- Remover Aliado", (p, res) -> executeRelationCommand(p, "aliado remover", res.getText("tag")))
-                .button("&c+ Declarar Rival", (p, res) -> executeRelationCommand(p, "rival adicionar", res.getText("tag")))
-                .button("&7- Remover Rival", (p, res) -> executeRelationCommand(p, "rival remover", res.getText("tag")))
-                .cancelButton("&7Voltar", ClanInfoDialog::open)
-                .show(player);
+        final String clanId = clan.getId();
+        String body = sc(MUTED, "Informe a tag do clã alvo.");
+
+        MineSkyDialog.Builder relations = MineSkyDialog.builder()
+                .title(sc(ACCENT, "Aliados & Rivais"))
+                .multiActionColumns(2);
+        dialogBody(relations, body);
+        relations
+                .textInput("tag", sc(TEXT, "Tag do Clã"), "Ex: TAG", "")
+                .button(inputButton("+ Aliado", ACCENT, (p, res) -> executeRelationCommand(p, clanId, "aliado adicionar", res.getText("tag"))))
+                .button(inputButton("- Aliado", MUTED, (p, res) -> executeRelationCommand(p, clanId, "aliado remover", res.getText("tag"))))
+                .button(inputButton("+ Rival", DANGER, (p, res) -> executeRelationCommand(p, clanId, "rival adicionar", res.getText("tag"))))
+                .button(inputButton("- Rival", MUTED, (p, res) -> executeRelationCommand(p, clanId, "rival remover", res.getText("tag"))));
+        exitBack(relations, ClanInfoDialog::open);
+        relations.show(player);
     }
 
-    private static void executeRelationCommand(Player player, String subCommand, String tag) {
+    private static void executeRelationCommand(Player player, String clanId, String subCommand, String tag) {
+        Clan current = ClanDialogGuards.requireMember(player, clanId);
+        if (current == null || !ClanDialogGuards.requireRole(player, current, role -> ClanRoles.isLeaders(role))) {
+            return;
+        }
         if (tag != null && !tag.isBlank()) {
-            player.performCommand("clan " + subCommand + " " + tag.trim());
+            String cleaned = ClanSecurity.stripFormatting(tag.trim());
+            if (!cleaned.isBlank()) {
+                player.performCommand("clan " + subCommand + " " + cleaned);
+            }
         }
     }
 

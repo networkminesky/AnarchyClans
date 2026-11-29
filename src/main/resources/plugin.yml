@@ -36,12 +36,10 @@ permissions:
       anarchyclans.command.rebaixar: true
       anarchyclans.command.confiar: true
       anarchyclans.command.membros: true
-      anarchyclans.command.base: true
       anarchyclans.command.banco: true
       anarchyclans.command.estandarte: true
       anarchyclans.command.aliado: true
       anarchyclans.command.rival: true
-      anarchyclans.command.reagrupar: true
   anarchyclans.command.criar:
     description: Permite usar /clan criar
     default: true
@@ -78,9 +76,6 @@ permissions:
   anarchyclans.command.membros:
     description: Permite usar /clan membros
     default: true
-  anarchyclans.command.base:
-    description: Permite usar /clan base
-    default: true
   anarchyclans.command.banco:
     description: Permite usar /clan banco
     default: true
@@ -92,7 +87,4 @@ permissions:
     default: true
   anarchyclans.command.rival:
     description: Permite usar /clan rival
-    default: true
-  anarchyclans.command.reagrupar:
-    description: Permite usar /clan reagrupar
     default: true

@@ -2,17 +2,19 @@ package anarchy.minesky.dialogs;
 
 import anarchy.minesky.builders.ClanBuilder;
 import anarchy.minesky.config.Config;
-import anarchy.minesky.core.api.dialogapi.DialogButton;
 import anarchy.minesky.core.api.dialogapi.DialogResponse;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.hooks.AnarchyEconomyHook;
+import anarchy.minesky.utils.ClanSecurity;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class ClanCreateDialog {
 
@@ -22,22 +24,38 @@ public class ClanCreateDialog {
 
     public static void open(Player player, String currentName, String currentTag) {
         double price = Config.ClanPrice;
+        String tagLabel = Config.TagLimit > 0
+                ? sc(TEXT, "Tag") + c(MUTED, " (") + sc(MUTED, "máx. ") + c(MUTED, String.valueOf(Config.TagLimit) + ")")
+                : sc(TEXT, "Tag");
 
-        MineSkyDialog.builder()
-                .title("&fCriar Clã")
-                .body("&7Digite o nome e a tag do seu clã.\n&7Custo: &a$" + price)
-                .textInput("name", "Nome:", "Ex: Anarchy", currentName)
-                .textInput("tag", "Tag:", "Ex: ANA", currentTag)
-                .button(DialogButton.confirm("&aConfirmar", ClanCreateDialog::handleSubmit))
-                .button(DialogButton.cancel("&cCancelar", p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1)))
-                .show(player);
+        String body = sc(MUTED, "Defina o nome e a tag do seu clã")
+                + "\n"
+                + sc(MUTED, "Custo: ") + c(POSITIVE, formatMoney(price));
+
+        MineSkyDialog.Builder create = MineSkyDialog.builder()
+                .title(sc(TEXT, "Fundar Clã"));
+        dialogBody(create, body);
+        create.textInput("name", sc(TEXT, "Nome do Clã"), "Ex: Anarchy", currentName)
+                .textInput("tag", tagLabel, "Ex: ANA", currentTag)
+                .button(confirmPositive("Confirmar", ClanCreateDialog::handleSubmit))
+                .button(confirmDanger("Cancelar", p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1)));
+        create.show(player);
     }
 
     private static void handleSubmit(Player player, DialogResponse response) {
-        String name = response.getText("name") != null ? response.getText("name").trim() : "";
-        String tag = response.getText("tag") != null ? response.getText("tag").trim() : "";
+        if (ClanHandler.hasClan(player)) {
+            FeedbackAPI.display(player, "&cVocê já pertence a um clã.", FeedbackPriority.HIGH);
+            return;
+        }
+        if (!ClanSecurity.tryCreateClan(player.getUniqueId())) {
+            FeedbackAPI.display(player, "&cAguarde antes de tentar novamente.", FeedbackPriority.HIGH);
+            return;
+        }
 
-        if (name.isEmpty() || tag.isEmpty()) {
+        String name = ClanSecurity.sanitizeClanName(response.getText("name"));
+        String tag = ClanSecurity.stripFormatting(response.getText("tag") != null ? response.getText("tag").trim() : "");
+
+        if (name.length() < ClanSecurity.MIN_CLAN_NAME_LENGTH || name.isEmpty() || tag.isEmpty()) {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
             FeedbackAPI.display(player, "&cDefina um nome e uma tag para o clã.", FeedbackPriority.HIGH);
             open(player, name, tag);

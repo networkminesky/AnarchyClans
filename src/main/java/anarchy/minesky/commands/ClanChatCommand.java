@@ -5,6 +5,7 @@ import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanChatType;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.utils.ClanSecurity;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
@@ -52,7 +53,11 @@ public class ClanChatCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        String message = String.join(" ", args);
+        String message = ClanSecurity.sanitizeChatMessage(String.join(" ", args));
+        if (message.isBlank()) {
+            player.sendMessage(Utils.c("&c⚠ Mensagem vazia."));
+            return true;
+        }
 //        PlayerChatEvent event = new PlayerChatEvent(player, guild, message, type);
 //        plugin.getServer().getPluginManager().callEvent(event);
 //        if (event.isCancelled()) {
@@ -61,8 +66,8 @@ public class ClanChatCommand implements CommandExecutor, TabCompleter {
 //            return true;
 //        }
         switch (type) {
-            case CLAN -> ClanHandler.broadcastClanChat(player, guild, Utils.c(message), false);
-            case ALLY -> ClanHandler.broadcastClanChat(player, guild, Utils.c(message), true);
+            case CLAN -> ClanHandler.broadcastClanChat(player, guild, message, false);
+            case ALLY -> ClanHandler.broadcastClanChat(player, guild, message, true);
         }
         return true;
     }

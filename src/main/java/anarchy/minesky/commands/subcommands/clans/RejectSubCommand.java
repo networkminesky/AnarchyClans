@@ -8,7 +8,6 @@ import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.handlers.requests.ClanRequestHandler;
 import anarchy.minesky.handlers.requests.ClanRequestType;
-import anarchy.minesky.handlers.requests.ReagroupHandler;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
@@ -28,7 +27,7 @@ public class RejectSubCommand extends SubCommand {
 
     @Override
     public String getDescription() {
-        return "Rejeita convites, pedidos de aliança, paz ou reagrupamentos";
+        return "Rejeita convites ou pedidos de aliança/paz";
     }
 
     @Override
@@ -53,21 +52,13 @@ public class RejectSubCommand extends SubCommand {
 
         ClanRequestHandler allyHandler = plugin.getRequestManager().getHandler(ClanRequestType.ALLY);
         ClanRequestHandler rivalHandler = plugin.getRequestManager().getHandler(ClanRequestType.RIVAL);
-        ReagroupHandler reagroupHandler = plugin.getReagroupHandler();
 
         boolean hasInvite = plugin.getInviteHandler().hasInvite(playerId);
         boolean hasAllyRequest = ownClan != null && allyHandler.hasRequest(ownClan);
         boolean hasRivalRequest = ownClan != null && rivalHandler.hasRequest(ownClan);
-        boolean hasReagroup = reagroupHandler.hasRequest(playerId);
 
-        if (!hasInvite && !hasAllyRequest && !hasRivalRequest && !hasReagroup) {
+        if (!hasInvite && !hasAllyRequest && !hasRivalRequest) {
             sendError(player, "&cVocê não tem pedidos pendentes para rejeitar.");
-            return;
-        }
-
-        if (hasReagroup) {
-            reagroupHandler.reject(player);
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
             return;
         }
 

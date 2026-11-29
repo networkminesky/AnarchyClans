@@ -7,13 +7,20 @@ import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.hooks.AnarchyEconomyHook;
+import anarchy.minesky.utils.ClanSecurity;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static anarchy.minesky.commands.ClanCommand.sendError;
 
 public class BankSubCommand extends SubCommand {
+
+    private static final Set<UUID> BANK_IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
     @Override
     public String getName() {
@@ -58,17 +65,12 @@ public class BankSubCommand extends SubCommand {
             return;
         }
 
-        int value;
-        try {
-            value = Integer.parseInt(args[2]);
-            if (value <= 0) {
-                sendError(player, "&cO valor deve ser maior que zero.");
-                return;
-            }
-        } catch (NumberFormatException e) {
-            sendError(player, "&cValor inválido: insira um número inteiro.");
+        OptionalInt parsed = ClanSecurity.parseBankAmount(args[2]);
+        if (parsed.isEmpty()) {
+            sendError(player, "&cValor inválido.");
             return;
         }
+        int value = parsed.getAsInt();
 
         String action = args[1].toLowerCase();
 
@@ -79,25 +81,62 @@ public class BankSubCommand extends SubCommand {
         }
     }
 
+    private boolean beginBankTransaction(Player player) {
+        UUID id = player.getUniqueId();
+        if (!BANK_IN_FLIGHT.add(id)) {
+            sendError(player, "&cAguarde um momento antes de outra transação.");
+            return false;
+        }
+        if (!ClanSecurity.isBankActionAllowed(id)) {
+            BANK_IN_FLIGHT.remove(id);
+            sendError(player, "&cAguarde um momento antes de outra transação.");
+            return false;
+        }
+        return true;
+    }
+
+    private void endBankTransaction(UUID playerId) {
+        BANK_IN_FLIGHT.remove(playerId);
+    }
+
     private void handleDeposit(Player player, Clan clan, int value) {
-//        var warHandler = AnarchyClans.getInstance().getWarHandler();
-//        if (warHandler != null && warHandler.isClanInActiveWar(clan.getId())) {
-//            sendError(player, "&cSeu clã está em guerra e o banco está bloqueado para depósitos.");
-//            return;
-//        }
+        if (ClanHandler.getClanByPlayer(player.getUniqueId()) != clan) {
+            sendError(player, "&cVocê não pertence mais a este clã.");
+            return;
+        }
+
+        if (!beginBankTransaction(player)) {
+            return;
+        }
+
+        ClanSecurity.recordBankAction(player.getUniqueId());
 
         AnarchyEconomyHook.withdraw(player, value, success -> {
+            try {
             if (!success) {
                 sendError(player, "&cVocê não possui saldo suficiente.");
                 return;
             }
 
-            clan.deposit(value);
-            ClanHandler.saveClan(clan);
+            synchronized (clan) {
+                if (!clan.deposit(value)) {
+                    AnarchyEconomyHook.deposit(player, value, refunded -> {
+                        if (!refunded) {
+                            AnarchyClans.l.warning("[CLÃS] Falha ao reembolsar depósito de " + player.getName());
+                        }
+                    });
+                    sendError(player, "&cNão foi possível creditar o banco do clã.");
+                    return;
+                }
+            }
+            ClanHandler.saveClanImmediately(clan);
 
             ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7depositou &a$" + value + " &7no banco do clã.");
             FeedbackAPI.display(player, "&aVocê depositou &f$" + value + " &ano banco do clã.");
             AnarchyClans.l.info("[CLÃS] " + player.getName() + " depositou $" + value + " no clã " + clan.getName());
+            } finally {
+                endBankTransaction(player.getUniqueId());
+            }
         });
     }
 
@@ -107,29 +146,46 @@ public class BankSubCommand extends SubCommand {
             return;
         }
 
-//        var warHandler = AnarchyClans.getInstance().getWarHandler();
-//        if (warHandler != null && (warHandler.isClanInActiveWar(clan.getId()) || warHandler.isClanInWarOrPending(clan.getId()))) {
-//            sendError(player, "&cSeu clã está em guerra e o banco está bloqueado para saques.");
-//            return;
-//        }
+        if (ClanHandler.getClanByPlayer(player.getUniqueId()) != clan) {
+            sendError(player, "&cVocê não pertence mais a este clã.");
+            return;
+        }
 
-        if (!clan.withdraw(value)) {
+        if (!beginBankTransaction(player)) {
+            return;
+        }
+
+        boolean withdrawn;
+        synchronized (clan) {
+            withdrawn = clan.withdraw(value);
+        }
+        if (!withdrawn) {
+            endBankTransaction(player.getUniqueId());
             sendError(player, "&cO clã não possui saldo suficiente.");
             return;
         }
 
+        ClanSecurity.recordBankAction(player.getUniqueId());
+
         AnarchyEconomyHook.deposit(player, value, success -> {
+            try {
             if (!success) {
-                clan.deposit(value);
+                synchronized (clan) {
+                    clan.deposit(value);
+                }
+                ClanHandler.saveClanImmediately(clan);
                 sendError(player, "&cErro ao depositar em sua conta.");
                 return;
             }
 
-            ClanHandler.saveClan(clan);
+            ClanHandler.saveClanImmediately(clan);
 
             ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7sacou &c$" + value + " &7do banco do clã.");
             FeedbackAPI.display(player, "&aVocê sacou &f$" + value + " &ado banco do clã.");
             AnarchyClans.l.info("[CLÃS] " + player.getName() + " sacou $" + value + " do clã " + clan.getName());
+            } finally {
+                endBankTransaction(player.getUniqueId());
+            }
         });
     }
 }

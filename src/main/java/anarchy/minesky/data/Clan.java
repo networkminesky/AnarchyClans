@@ -3,7 +3,6 @@ package anarchy.minesky.data;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.utils.Utils;
-import org.bukkit.Location;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
@@ -25,7 +24,6 @@ public class Clan {
     private int level;
     private double xp;
     private int balance;
-    private Location base;
     private ItemStack banner;
 
     private final Set<String> rivals = new HashSet<>();
@@ -67,7 +65,7 @@ public class Clan {
     }
 
     public int getMemberLimit() {
-        return Math.max(1, level * 4);
+        return 2 + (level * 2);
     }
 
     public Map<UUID, MemberData> getMembers() {
@@ -130,7 +128,8 @@ public class Clan {
         while (level < MAX_LEVEL && this.xp >= xpRequiredForNextLevel()) {
             this.xp -= xpRequiredForNextLevel();
             this.level++;
-            ClanHandler.broadcastClanMessage(this, "&b\uD83D\uDC09 &3Nível &b&l" + level + "&3 conquistado&b!");
+            ClanHandler.broadcastClanMessage(this,
+                    Utils.c("&b\uD83D\uDC09 &3Nível &b&l" + level + "&3 conquistado&b!"));
         }
 
         if (level >= MAX_LEVEL) {
@@ -156,16 +155,24 @@ public class Clan {
         return XP_REQUIREMENTS[level];
     }
 
-    public void deposit(int amount) {
-        if (amount > 0) this.balance += amount;
+    public synchronized boolean deposit(int amount) {
+        if (amount <= 0) {
+            return false;
+        }
+        long sum = (long) balance + amount;
+        if (sum > Integer.MAX_VALUE) {
+            return false;
+        }
+        this.balance = (int) sum;
+        return true;
     }
 
-    public boolean withdraw(int amount) {
-        if (amount > 0 && this.balance >= amount) {
-            this.balance -= amount;
-            return true;
+    public synchronized boolean withdraw(int amount) {
+        if (amount <= 0 || this.balance < amount) {
+            return false;
         }
-        return false;
+        this.balance -= amount;
+        return true;
     }
 
     public String getId() { return id; }
@@ -182,8 +189,6 @@ public class Clan {
     public void setXP(double xp) { this.xp = xp; }
     public int getBalance() { return balance; }
     public void setBalance(int balance) { this.balance = balance; }
-    public Location getBase() { return base; }
-    public void setBase(Location base) { this.base = base; }
     public ItemStack getBanner() { return banner; }
     public void setBanner(ItemStack banner) { this.banner = banner; }
 }
