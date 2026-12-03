@@ -52,13 +52,13 @@ public final class ClanSecurity {
         LAST_BANK.put(playerId, System.currentTimeMillis());
     }
 
-    /** Checa e consome o cooldown em uma única chamada (use só no fluxo de comando, sem duplicar no Dialog). */
+    /**
+     * Verifica cooldown bancário sem gravar timestamp.
+     * Gravar apenas com {@link #recordBankAction} após transação concluída com sucesso
+     * (nunca em bloqueio, validação falha ou tentativa abortada).
+     */
     public static boolean tryBankAction(UUID playerId) {
-        if (!isBankActionAllowed(playerId)) {
-            return false;
-        }
-        recordBankAction(playerId);
-        return true;
+        return isBankActionAllowed(playerId);
     }
 
     public static boolean tryCreateClan(UUID playerId) {

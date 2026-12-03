@@ -4,6 +4,7 @@ import anarchy.minesky.config.Config;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.utils.Utils;
 import org.bukkit.entity.Player;
 
 import static anarchy.minesky.dialogs.ClanDialogTheme.*;
@@ -28,10 +29,16 @@ public class ClanDialog {
         dialogBody(dialog, body);
 
         if (clan == null) {
-            String costTip = Config.ClanPrice > 0
-                    ? sc(MUTED, "Custo: ") + c(POSITIVE, formatMoney(Config.ClanPrice))
-                    : sc(MUTED, "Criação gratuita no servidor.");
-            dialog.button(button("Fundar Clã", POSITIVE, costTip, ClanCreateDialog::open));
+            if (ClanDialogGuards.canCreateClan(player)) {
+                String costTip = Config.ClanPrice > 0
+                        ? sc(MUTED, "Custo: ") + c(POSITIVE, formatMoney(Config.ClanPrice))
+                        : sc(MUTED, "Criação gratuita no servidor.");
+                dialog.button(button("Fundar Clã", POSITIVE, costTip, ClanCreateDialog::open));
+            } else {
+                String vipTip = sc(DANGER, "Requer VIP+ para criar um clã");
+                dialog.button(button("Fundar Clã", MUTED, vipTip, p ->
+                        p.sendMessage(Utils.c(sc(DANGER, "Sem permissão") + divider() + sc(MUTED, "Apenas VIP+ pode criar clãs.")))));
+            }
         } else {
             dialog.button(button("Meu Clã", POSITIVE, p -> ClanInfoDialog.openMainMenu(p)));
         }

@@ -87,7 +87,7 @@ public class BankSubCommand extends SubCommand {
             sendError(player, "&cAguarde um momento antes de outra transação.");
             return false;
         }
-        if (!ClanSecurity.isBankActionAllowed(id)) {
+        if (!ClanSecurity.tryBankAction(id)) {
             BANK_IN_FLIGHT.remove(id);
             sendError(player, "&cAguarde um momento antes de outra transação.");
             return false;
@@ -109,8 +109,6 @@ public class BankSubCommand extends SubCommand {
             return;
         }
 
-        ClanSecurity.recordBankAction(player.getUniqueId());
-
         AnarchyEconomyHook.withdraw(player, value, success -> {
             try {
             if (!success) {
@@ -130,9 +128,10 @@ public class BankSubCommand extends SubCommand {
                 }
             }
             ClanHandler.saveClanImmediately(clan);
+            ClanSecurity.recordBankAction(player.getUniqueId());
 
             ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7depositou &a$" + value + " &7no banco do clã.");
-            FeedbackAPI.display(player, "&aVocê depositou &f$" + value + " &ano banco do clã.");
+            FeedbackAPI.display(player, "&aVocê depositou &f$" + value + " &ano banco do clã. &7Saldo atual: &a$" + clan.getBalance() + ".");
             AnarchyClans.l.info("[CLÃS] " + player.getName() + " depositou $" + value + " no clã " + clan.getName());
             } finally {
                 endBankTransaction(player.getUniqueId());
@@ -165,8 +164,6 @@ public class BankSubCommand extends SubCommand {
             return;
         }
 
-        ClanSecurity.recordBankAction(player.getUniqueId());
-
         AnarchyEconomyHook.deposit(player, value, success -> {
             try {
             if (!success) {
@@ -179,9 +176,10 @@ public class BankSubCommand extends SubCommand {
             }
 
             ClanHandler.saveClanImmediately(clan);
+            ClanSecurity.recordBankAction(player.getUniqueId());
 
             ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7sacou &c$" + value + " &7do banco do clã.");
-            FeedbackAPI.display(player, "&aVocê sacou &f$" + value + " &ado banco do clã.");
+            FeedbackAPI.display(player, "&aVocê sacou &f$" + value + " &ado banco do clã. &7Saldo atual: &a$" + clan.getBalance() + ".");
             AnarchyClans.l.info("[CLÃS] " + player.getName() + " sacou $" + value + " do clã " + clan.getName());
             } finally {
                 endBankTransaction(player.getUniqueId());

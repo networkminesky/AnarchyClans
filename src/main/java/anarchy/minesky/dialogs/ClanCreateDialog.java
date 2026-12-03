@@ -23,6 +23,14 @@ public class ClanCreateDialog {
     }
 
     public static void open(Player player, String currentName, String currentTag) {
+        if (ClanHandler.hasClan(player)) {
+            FeedbackAPI.display(player, "&cVocê já pertence a um clã.", FeedbackPriority.HIGH);
+            return;
+        }
+        if (!ClanDialogGuards.requireCreateClanPermission(player)) {
+            return;
+        }
+
         double price = Config.ClanPrice;
         String tagLabel = Config.TagLimit > 0
                 ? sc(TEXT, "Tag") + c(MUTED, " (") + sc(MUTED, "máx. ") + c(MUTED, String.valueOf(Config.TagLimit) + ")")
@@ -43,6 +51,9 @@ public class ClanCreateDialog {
     }
 
     private static void handleSubmit(Player player, DialogResponse response) {
+        if (!ClanDialogGuards.requireCreateClanPermission(player)) {
+            return;
+        }
         if (ClanHandler.hasClan(player)) {
             FeedbackAPI.display(player, "&cVocê já pertence a um clã.", FeedbackPriority.HIGH);
             return;

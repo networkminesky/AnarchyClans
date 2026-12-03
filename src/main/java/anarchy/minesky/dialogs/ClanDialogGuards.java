@@ -5,16 +5,37 @@ import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.utils.Utils;
 import org.bukkit.entity.Player;
 
 import java.util.function.Predicate;
+
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 /**
  * Revalidação em callbacks de Dialog (stale menu / replay).
  */
 public final class ClanDialogGuards {
 
+    public static final String CREATE_CLAN_PERMISSION = "anarchyclans.command.criar";
+
     private ClanDialogGuards() {
+    }
+
+    public static boolean canCreateClan(Player player) {
+        return player.hasPermission(CREATE_CLAN_PERMISSION);
+    }
+
+    public static boolean requireCreateClanPermission(Player player) {
+        if (canCreateClan(player)) {
+            return true;
+        }
+        denyCreateClan(player);
+        return false;
+    }
+
+    public static void denyCreateClan(Player player) {
+        player.sendMessage(Utils.c(sc(DANGER, "Sem permissão") + divider() + sc(MUTED, "Apenas VIP+ pode criar clãs.")));
     }
 
     public static Clan requireMember(Player player) {

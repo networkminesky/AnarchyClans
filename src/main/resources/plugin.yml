@@ -24,7 +24,6 @@ permissions:
     description: Todos os comandos públicos de clã
     default: true
     children:
-      anarchyclans.command.criar: true
       anarchyclans.command.editar: true
       anarchyclans.command.desbandar: true
       anarchyclans.command.abandonar: true
@@ -41,8 +40,8 @@ permissions:
       anarchyclans.command.aliado: true
       anarchyclans.command.rival: true
   anarchyclans.command.criar:
-    description: Permite usar /clan criar
-    default: true
+    description: Permite criar clãs
+    default: op
   anarchyclans.command.editar:
     description: Permite usar /clan editar
     default: true

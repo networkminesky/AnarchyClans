@@ -76,7 +76,11 @@ public class AnarchyEconomyHook {
 
     public static void deposit(OfflinePlayer player, double amount, Consumer<Boolean> callback) {
         deposit(player, amount).thenAccept(success -> {
-            Bukkit.getScheduler().runTask(AnarchyClans.getInstance(), () -> callback.accept(success));
+            if (player instanceof Player online) {
+                Utils.runOnPlayer(online, () -> callback.accept(success));
+            } else {
+                Bukkit.getScheduler().runTask(AnarchyClans.getInstance(), () -> callback.accept(success));
+            }
         });
     }
 }
