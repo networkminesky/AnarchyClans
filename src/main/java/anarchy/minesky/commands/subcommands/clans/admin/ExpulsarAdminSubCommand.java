@@ -5,6 +5,7 @@ import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -44,13 +45,13 @@ public class ExpulsarAdminSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 2) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
         if (!target.hasPlayedBefore() && !target.isOnline()) {
-            sendError(player, "&cJogador '" + args[1] + "' não encontrado.");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_PLAYER_NOT_FOUND, "player", args[1]));
             return;
         }
 
@@ -58,12 +59,12 @@ public class ExpulsarAdminSubCommand extends SubCommand {
         Clan clan = ClanHandler.getClanByPlayer(targetUUID);
 
         if (clan == null) {
-            sendError(player, "&cEste jogador não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         if (clan.getLeader().equals(targetUUID)) {
-            sendError(player, "&cVocê não pode expulsar o líder. Transfira a liderança ou delete o clã.");
+            sendError(player, ClanMessages.ERR_ADMIN_CANNOT_KICK_LEADER);
             return;
         }
 
@@ -74,13 +75,13 @@ public class ExpulsarAdminSubCommand extends SubCommand {
 
         AnarchyClans.l.info("[ADMIN] " + player.getName() + " expulsou " + targetName + " do clã " + clanName);
 
-        ClanHandler.broadcastClanMessage(clan, "&c" + targetName + " foi expulso por um administrador.");
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_ADMIN_KICK, "player", targetName));
 
-        FeedbackAPI.display(player, "&aVocê expulsou &f" + targetName + " &ado clã &f" + clanName + "&a.");
+        FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_KICK, "player", targetName, "clan", clanName));
 
         Player targetOnline = target.getPlayer();
         if (targetOnline != null && targetOnline.isOnline()) {
-            FeedbackAPI.display(targetOnline, "&cVocê foi expulso do clã &f" + clanName + "&c por um administrador.");
+            FeedbackAPI.display(targetOnline, ClanMessages.format(ClanMessages.OK_KICKED_ADMIN, "clan", clanName));
         }
     }
 }

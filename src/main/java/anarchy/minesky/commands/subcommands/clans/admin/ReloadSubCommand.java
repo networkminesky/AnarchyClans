@@ -3,6 +3,7 @@ package anarchy.minesky.commands.subcommands.clans.admin;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.entity.Player;
 
@@ -41,7 +42,7 @@ public class ReloadSubCommand extends SubCommand {
         plugin.loadConfigs();
         plugin.loadMongoDB();
         plugin.handler = new ClanHandler();
-        player.sendMessage(Utils.c("&aPlugin recarregado."));
+        player.sendMessage(Utils.c(ClanMessages.OK_RELOAD));
         AnarchyClans.l.info("[Clãs] " + player.getName() + " recarregou o plugin.");
     }
 }

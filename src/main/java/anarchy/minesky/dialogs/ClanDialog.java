@@ -1,10 +1,9 @@
 package anarchy.minesky.dialogs;
 
-import anarchy.minesky.config.Config;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
+import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
-import anarchy.minesky.utils.Utils;
 import org.bukkit.entity.Player;
 
 import static anarchy.minesky.dialogs.ClanDialogTheme.*;
@@ -13,39 +12,42 @@ public class ClanDialog {
 
     public static void open(Player player) {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
-
-        String line1 = sc(MUTED, "Jogador ") + c(TEXT, player.getName());
-        String line2;
-        if (clan == null) {
-            line2 = sc(MUTED, "Clã ") + c(DANGER, "Sem Clã");
-        } else {
-            line2 = sc(MUTED, "Clã ") + c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag());
-        }
-        String body = line1 + "\n" + line2;
+        int totalClans = ClanHandler.getClans().size();
+        int totalPlayers = PlayerListDialog.countRankedPlayers(player);
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title(sc(TEXT, "Clãs"))
-                .multiActionColumns(2);
-        dialogBody(dialog, body);
+                .title(TITLE_MAIN + "Clãs")
+                .multiActionColumns(1);
 
         if (clan == null) {
+            int invites = ClanInvitesDialog.pendingInviteCount(player.getUniqueId());
+            String body = MUTED + "Você não pertence a um clã";
+            if (invites > 0) {
+                body += "\n" + TEXT + "Convites pendentes: " + WARNING + invites;
+            }
+            dialogBody(dialog, body);
+
             if (ClanDialogGuards.canCreateClan(player)) {
-                String costTip = Config.ClanPrice > 0
-                        ? sc(MUTED, "Custo: ") + c(POSITIVE, formatMoney(Config.ClanPrice))
-                        : sc(MUTED, "Criação gratuita no servidor.");
-                dialog.button(button("Fundar Clã", POSITIVE, costTip, ClanCreateDialog::open));
+                dialog.button(button("Criar clã", POSITIVE, ClanCreateDialog::open));
             } else {
-                String vipTip = sc(DANGER, "Requer VIP+ para criar um clã");
-                dialog.button(button("Fundar Clã", MUTED, vipTip, p ->
-                        p.sendMessage(Utils.c(sc(DANGER, "Sem permissão") + divider() + sc(MUTED, "Apenas VIP+ pode criar clãs.")))));
+                dialog.button(button("Criar clã", MUTED, ClanDialogGuards::denyCreateClan));
+            }
+            if (invites > 0) {
+                dialog.button(button("Convites (" + invites + ")", WARNING, ClanInvitesDialog::open));
             }
         } else {
-            dialog.button(button("Meu Clã", POSITIVE, p -> ClanInfoDialog.openMainMenu(p)));
+            String roleLabel = ClanRoles.getLabelRole(clan.getRole(player.getUniqueId()));
+            String body = TEXT + "Clã: " + MUTED + clan.getName() + " " + tagBracket(clan.getTag()) + "\n"
+                    + TEXT + "Cargo: " + MUTED + roleLabel + pipe()
+                    + TEXT + "Membros: " + POSITIVE + onlineMembersCount(clan, player);
+
+            dialogBody(dialog, body);
+            dialog.button(button("Meu clã", POSITIVE, ClanInfoDialog::open));
         }
 
-        dialog.button(button("Lista de Clãs", TEXT, p -> ClanListDialog.openMainMenu(p)));
-        dialog.button(button("Jogadores", TEXT, p -> PlayerListDialog.openMainMenu(p)));
-        dialog.button(button("Comandos", ACCENT, p -> p.performCommand("clan ajuda")));
+        dialog.button(button("Lista de clãs " + MUTED + "(" + totalClans + ")", TEXT, ClanListDialog::openMainMenu));
+        dialog.button(button("Jogadores " + MUTED + "(" + totalPlayers + ")", TEXT, PlayerListDialog::openMainMenu));
+        dialog.button(button("Comandos", TEXT, ClanCommandsDialog::open));
         exitClose(dialog, p -> {});
 
         dialog.show(player);

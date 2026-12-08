@@ -5,6 +5,7 @@ import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -41,7 +42,7 @@ public class BankAdminSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 3) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
@@ -50,14 +51,13 @@ public class BankAdminSubCommand extends SubCommand {
 
         Clan clan = ClanHandler.getClanByTag(tag);
         if (clan == null) {
-            sendError(player, "&cClã com a tag '" + tag + "' não foi encontrado.");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", tag));
             return;
         }
 
         switch (action) {
-            case "saldo" -> {
-                FeedbackAPI.display(player, "&7Saldo do clã &f" + clan.getName() + "&7: &a$" + clan.getBalance());
-            }
+            case "saldo" -> FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_BANK_INFO,
+                    "clan", clan.getName(), "amount", ClanMessages.moneyGreen(clan.getBalance())));
 
             case "dar" -> {
                 Integer amount = parsePositiveAmount(player, args, 3);
@@ -66,8 +66,10 @@ public class BankAdminSubCommand extends SubCommand {
                 clan.deposit(amount);
                 ClanHandler.saveClan(clan);
 
-                ClanHandler.broadcastClanMessage(clan, "&a$" + amount + " &7foram adicionados ao banco do clã.");
-                FeedbackAPI.display(player, "&aAdicionado &f$" + amount + " &ano banco do clã &f" + clan.getName() + "&a.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.ADMIN_BANK_BC_ADD,
+                        "amount", ClanMessages.moneyGreen(amount)));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_BANK_ADD,
+                        "amount", ClanMessages.moneyGreen(amount), "clan", clan.getName()));
                 AnarchyClans.l.info("[ADMIN] " + player.getName() + " depositou $" + amount + " no clã " + clan.getName());
             }
 
@@ -76,13 +78,15 @@ public class BankAdminSubCommand extends SubCommand {
                 if (amount == null) return;
 
                 if (!clan.withdraw(amount)) {
-                    sendError(player, "&cO clã não possui saldo suficiente.");
+                    sendError(player, ClanMessages.ERR_CLAN_BANK_INSUFFICIENT);
                     return;
                 }
                 ClanHandler.saveClan(clan);
 
-                ClanHandler.broadcastClanMessage(clan, "&c$" + amount + " &7foram retirados do banco do clã.");
-                FeedbackAPI.display(player, "&aRemovido &f$" + amount + " &ado banco do clã &f" + clan.getName() + "&a.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.ADMIN_BANK_BC_REMOVE,
+                        "amount", ClanMessages.money(amount)));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_BANK_REMOVE,
+                        "amount", ClanMessages.money(amount), "clan", clan.getName()));
                 AnarchyClans.l.info("[ADMIN] " + player.getName() + " retirou $" + amount + " do clã " + clan.getName());
             }
 
@@ -93,8 +97,10 @@ public class BankAdminSubCommand extends SubCommand {
                 clan.setBalance(amount);
                 ClanHandler.saveClan(clan);
 
-                ClanHandler.broadcastClanMessage(clan, "&7O saldo do clã foi definido para &a$" + amount + "&7.");
-                FeedbackAPI.display(player, "&aSaldo do clã &f" + clan.getName() + " &adefinido para &f$" + amount + "&a.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.ADMIN_BANK_BC_SET,
+                        "amount", ClanMessages.moneyGreen(amount)));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_BANK_SET,
+                        "clan", clan.getName(), "amount", ClanMessages.moneyGreen(amount)));
                 AnarchyClans.l.info("[ADMIN] " + player.getName() + " definiu o banco do clã " + clan.getName() + " para $" + amount);
             }
 
@@ -102,30 +108,30 @@ public class BankAdminSubCommand extends SubCommand {
                 clan.setBalance(0);
                 ClanHandler.saveClan(clan);
 
-                ClanHandler.broadcastClanMessage(clan, "&cO saldo do banco do clã foi resetado.");
-                FeedbackAPI.display(player, "&aSaldo do clã &f" + clan.getName() + " &aresetado.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.ADMIN_BANK_BC_RESET));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_BANK_RESET, "clan", clan.getName()));
                 AnarchyClans.l.info("[ADMIN] " + player.getName() + " resetou o banco do clã " + clan.getName());
             }
 
-            default -> sendError(player, "&cAção inválida. Uso: " + getUsage());
+            default -> sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
         }
     }
 
     private Integer parsePositiveAmount(Player player, String[] args, int index) {
         if (args.length <= index) {
-            sendError(player, "&cIndique a quantidade. Uso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return null;
         }
 
         try {
             int value = Integer.parseInt(args[index]);
             if (value < 0) {
-                sendError(player, "&cO valor não pode ser negativo.");
+                sendError(player, ClanMessages.ERR_ADMIN_NEGATIVE);
                 return null;
             }
             return value;
         } catch (NumberFormatException e) {
-            sendError(player, "&cQuantidade inválida. Insira um número inteiro.");
+            sendError(player, ClanMessages.ERR_ADMIN_QUANTITY);
             return null;
         }
     }

@@ -5,6 +5,7 @@ import anarchy.minesky.config.Config;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.hooks.AnarchyVanishHook;
 import net.md_5.bungee.api.ChatColor;
 import org.bukkit.*;
@@ -64,7 +65,23 @@ public class Utils {
         if (tag.contains("&k") || tag.contains("§k")) return false;
 
         String clean = stripColor(tag);
+        if (Config.TagLimit <= 0) {
+            return true;
+        }
         return clean.length() <= Config.TagLimit;
+    }
+
+    public static boolean isValidClanName(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        if (name.length() < ClanSecurity.MIN_CLAN_NAME_LENGTH) {
+            return false;
+        }
+        if (Config.NameLimit > 0 && name.length() > Config.NameLimit) {
+            return false;
+        }
+        return true;
     }
 
     public static String getTag(String tag) {
@@ -205,41 +222,41 @@ public class Utils {
         meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
 
         if (clan == null) {
-            meta.setDisplayName(c("§b§lAgente Livre"));
+            meta.setDisplayName(c("&fAgente Livre"));
             meta.setLore(List.of(
-                    c("&7• Você não está em um clã."),
+                    c("&7Você não está em um clã."),
                     " ",
-                    c("&bPreço: &31,500"),
+                    c("&7Preço: &f$1.500"),
                     " ",
-                    c("&e➳ Clique esquerdo - Para criar um clã.")
+                    c("&7Clique esquerdo para criar um clã.")
             ));
             item.setItemMeta(meta);
             callback.accept(item);
             return;
         }
 
-        meta.setDisplayName(c("§b§l" + clan.getName() + " &b[&f" + clan.getTag() + "&b]"));
+        meta.setDisplayName(c("&f" + clan.getName() + " " + ClanMessages.tag(clan.getTag())));
 
         final ItemMeta finalMeta = meta;
         final ItemStack finalItem = item;
 
         ClanStatsManager.calculateClanStats(clan, (totalKills, totalDeaths, kdr) -> {
             List<String> lore = new ArrayList<>();
-            lore.add(c("&7• Informações do clã."));
+            lore.add(c("&7Informações do clã"));
             lore.add(" ");
-            lore.add(c("&bDescrição: &3" + (clan.getDescription() == null ? "Sem descrição" : clan.getDescription())));
-            lore.add(c("&bLevel: &3" + clan.getLevel()));
-            lore.add(c("&bXP: &3" + DF_XP.format(clan.getXp()) + "/" + DF_XP.format(clan.xpRequiredForNextLevel())));
+            lore.add(c("&7Descrição: &f" + (clan.getDescription() == null ? "Sem descrição" : clan.getDescription())));
+            lore.add(c("&7Nível: &f" + clan.getLevel()));
+            lore.add(c("&7XP: &f" + DF_XP.format(clan.getXp()) + "/" + DF_XP.format(clan.xpRequiredForNextLevel())));
 
             OfflinePlayer leader = Bukkit.getOfflinePlayer(clan.getLeader());
-            lore.add(c("&bLíder: &3" + (leader.getName() != null ? leader.getName() : "Desconhecido")));
-            lore.add(c("&bMembros: &3" + ClanHandler.getOnlineMembers(clan)));
-            lore.add(c("&bKills totais: &3" + totalKills));
-            lore.add(c("&bMortes totais: &3" + totalDeaths));
-            lore.add(c("&bKDR médio: &3" + DF_KDR.format(kdr)));
+            lore.add(c("&7Líder: &f" + (leader.getName() != null ? leader.getName() : "Desconhecido")));
+            lore.add(c("&7Membros: &f" + ClanHandler.getOnlineMembers(clan)));
+            lore.add(c("&7Kills totais: &f" + totalKills));
+            lore.add(c("&7Mortes totais: &f" + totalDeaths));
+            lore.add(c("&7KDR médio: &f" + DF_KDR.format(kdr)));
 
-            lore.add(c("&bRivais: &3" + (clan.getRivals().isEmpty() ? "Nenhum" : String.join("&b, &3", ClanHandler.getRivalsTags(clan)))));
-            lore.add(c("&bAliados: &3" + (clan.getAllies().isEmpty() ? "Nenhum" : String.join("&b, &3", ClanHandler.getAlliesTags(clan)))));
+            lore.add(c("&7Rivais: &f" + (clan.getRivals().isEmpty() ? "Nenhum" : String.join("&7, &f", ClanHandler.getRivalsTags(clan)))));
+            lore.add(c("&7Aliados: &f" + (clan.getAllies().isEmpty() ? "Nenhum" : String.join("&7, &f", ClanHandler.getAlliesTags(clan)))));
             lore.add(" ");
 
             finalMeta.setLore(lore);

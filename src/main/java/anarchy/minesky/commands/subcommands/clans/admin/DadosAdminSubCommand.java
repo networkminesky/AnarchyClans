@@ -3,16 +3,16 @@ package anarchy.minesky.commands.subcommands.clans.admin;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
-import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.data.MemberData;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
+import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,7 +48,7 @@ public class DadosAdminSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 4) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
@@ -61,14 +61,14 @@ public class DadosAdminSubCommand extends SubCommand {
         } else if (targetType.equals("jogadores") || targetType.equals("players")) {
             handleJogadores(player, action, targetName, args);
         } else {
-            sendError(player, "&cTipo de alvo inválido. Use 'clans' ou 'jogadores'.");
+            sendError(player, ClanMessages.ERR_ADMIN_INVALID_TARGET);
         }
     }
 
     private void handleClans(Player admin, String action, String tag, String[] args) {
         Clan clan = ClanHandler.getClanByTag(tag);
         if (clan == null) {
-            sendError(admin, "&cClã com a tag '" + tag + "' não foi encontrado.");
+            sendError(admin, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", tag));
             return;
         }
 
@@ -76,7 +76,7 @@ public class DadosAdminSubCommand extends SubCommand {
             case "deletar" -> {
                 AnarchyClans.l.info("[ADMIN] " + admin.getName() + " deletou o clã " + clan.getName());
                 ClanHandler.deleteClan(clan.getId());
-                FeedbackAPI.display(admin, "&aClã &f" + clan.getName() + " &adeletado com sucesso.");
+                FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_CLAN_DELETED, "clan", clan.getName()));
             }
 
             case "resetar" -> {
@@ -86,12 +86,13 @@ public class DadosAdminSubCommand extends SubCommand {
                 ClanHandler.saveClan(clan);
 
                 AnarchyClans.l.info("[ADMIN] " + admin.getName() + " resetou os dados do clã " + clan.getName());
-                FeedbackAPI.display(admin, "&aDados do clã &f" + clan.getName() + " &aresetados para o nível 0.");
+                FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_CLAN_RESET, "clan", clan.getName()));
             }
 
             case "editar" -> {
                 if (args.length < 6) {
-                    sendError(admin, "&cUso: /clan admin dados editar clans <tag> <level,xp,balance,mudar-lider> <valor>");
+                    sendError(admin, ClanMessages.format(ClanMessages.ERR_USAGE,
+                            "usage", "/clan admin dados editar clans <tag> <level,xp,balance,mudar-lider> <valor>"));
                     return;
                 }
 
@@ -110,37 +111,40 @@ public class DadosAdminSubCommand extends SubCommand {
                             clan.setLevel(Math.max(0, level));
                             ClanHandler.saveClan(clan);
                             AnarchyClans.l.info("[ADMIN] " + admin.getName() + " definiu o nível do clã " + clan.getName() + " para " + level);
-                            FeedbackAPI.display(admin, "&aNível do clã &f" + clan.getName() + " &adefinido para &f" + level + "&a.");
+                            FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_LEVEL_SET,
+                                    "clan", clan.getName(), "value", String.valueOf(level)));
                         }
                         case "xp" -> {
                             double xp = Double.parseDouble(valueStr);
                             clan.setXP(Math.max(0.0, xp));
                             ClanHandler.saveClan(clan);
                             AnarchyClans.l.info("[ADMIN] " + admin.getName() + " definiu o XP do clã " + clan.getName() + " para " + xp);
-                            FeedbackAPI.display(admin, "&aXP do clã &f" + clan.getName() + " &adefinido para &f" + xp + "&a.");
+                            FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_XP_SET,
+                                    "clan", clan.getName(), "value", String.valueOf(xp)));
                         }
                         case "balance" -> {
                             int balance = Integer.parseInt(valueStr);
                             clan.setBalance(Math.max(0, balance));
                             ClanHandler.saveClan(clan);
                             AnarchyClans.l.info("[ADMIN] " + admin.getName() + " definiu o saldo do clã " + clan.getName() + " para $" + balance);
-                            FeedbackAPI.display(admin, "&aSaldo do clã &f" + clan.getName() + " &adefinido para &f$" + balance + "&a.");
+                            FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_BALANCE_SET,
+                                    "clan", clan.getName(), "amount", ClanMessages.moneyGreen(balance)));
                         }
-                        default -> sendError(admin, "&cCampo inválido. Use 'level', 'xp', 'balance' ou 'mudar-lider'.");
+                        default -> sendError(admin, ClanMessages.ERR_ADMIN_INVALID_FIELD);
                     }
                 } catch (NumberFormatException e) {
-                    sendError(admin, "&cO valor inserido deve ser numérico.");
+                    sendError(admin, ClanMessages.ERR_ADMIN_NUMERIC);
                 }
             }
 
-            default -> sendError(admin, "&cAção inválida. Opções: 'deletar', 'editar' ou 'resetar'.");
+            default -> sendError(admin, ClanMessages.ERR_ADMIN_INVALID_ACTION);
         }
     }
 
     private void handleMudarLiderField(Player admin, Clan clan, String newLeaderNick) {
         OfflinePlayer target = Bukkit.getOfflinePlayer(newLeaderNick);
         if (!target.hasPlayedBefore() && !target.isOnline()) {
-            sendError(admin, "&cJogador '" + newLeaderNick + "' não encontrado.");
+            sendError(admin, ClanMessages.format(ClanMessages.ERR_PLAYER_NOT_FOUND, "player", newLeaderNick));
             return;
         }
 
@@ -148,7 +152,7 @@ public class DadosAdminSubCommand extends SubCommand {
         UUID oldLeaderUuid = clan.getLeader();
 
         if (newLeaderUuid.equals(oldLeaderUuid)) {
-            sendError(admin, "&cEste jogador já é o líder do clã.");
+            sendError(admin, ClanMessages.ERR_ADMIN_ALREADY_LEADER);
             return;
         }
 
@@ -156,7 +160,8 @@ public class DadosAdminSubCommand extends SubCommand {
         if (otherClan != null && !otherClan.getId().equals(clan.getId())) {
             otherClan.removeMember(newLeaderUuid);
             ClanHandler.saveClan(otherClan);
-            admin.sendMessage("§7" + target.getName() + " foi removido do clã " + otherClan.getName() + ".");
+            admin.sendMessage(Utils.c(ClanMessages.format(ClanMessages.ADMIN_FORCE_JOIN_REMOVED,
+                    "clan", otherClan.getName())));
         }
 
         if (!clan.getMembers().containsKey(newLeaderUuid)) {
@@ -174,18 +179,19 @@ public class DadosAdminSubCommand extends SubCommand {
         ClanHandler.saveClan(clan);
 
         AnarchyClans.l.info("[ADMIN] " + admin.getName() + " transferiu a liderança do clã " + clan.getName() + " para " + target.getName());
-        FeedbackAPI.display(admin, "&aLiderança de &f" + clan.getName() + " &atransferida para &f" + target.getName() + "&a.");
+        FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_LEADER_SET,
+                "clan", clan.getName(), "player", target.getName()));
 
         Player newLeaderOnline = target.getPlayer();
         if (newLeaderOnline != null && newLeaderOnline.isOnline()) {
-            FeedbackAPI.display(newLeaderOnline, "&aVocê foi definido como líder do clã &f" + clan.getName() + "&a por um admin.");
+            FeedbackAPI.display(newLeaderOnline, ClanMessages.format(ClanMessages.ADMIN_LEADER_NOTIFY, "clan", clan.getName()));
         }
     }
 
     private void handleJogadores(Player admin, String action, String nick, String[] args) {
         OfflinePlayer target = Bukkit.getOfflinePlayer(nick);
         if (!target.hasPlayedBefore() && !target.isOnline()) {
-            sendError(admin, "&cJogador '" + nick + "' não encontrado.");
+            sendError(admin, ClanMessages.format(ClanMessages.ERR_PLAYER_NOT_FOUND, "player", nick));
             return;
         }
 
@@ -195,14 +201,15 @@ public class DadosAdminSubCommand extends SubCommand {
         switch (action) {
             case "deletar" -> {
                 if (clan == null) {
-                    sendError(admin, "&cEste jogador não pertence a nenhum clã.");
+                    sendError(admin, ClanMessages.ERR_NOT_IN_CLAN);
                     return;
                 }
                 clan.removeMember(uuid);
                 ClanHandler.saveClan(clan);
 
                 AnarchyClans.l.info("[ADMIN] " + admin.getName() + " removeu " + target.getName() + " do clã " + clan.getName());
-                FeedbackAPI.display(admin, "&aJogador &f" + target.getName() + " &aremovido do clã &f" + clan.getName() + "&a.");
+                FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_PLAYER_REMOVED,
+                        "player", target.getName(), "clan", clan.getName()));
             }
 
             case "resetar" -> {
@@ -214,23 +221,24 @@ public class DadosAdminSubCommand extends SubCommand {
                     ClanHandler.saveClan(clan);
                 }
                 AnarchyClans.l.info("[ADMIN] " + admin.getName() + " resetou os dados do jogador " + target.getName());
-                FeedbackAPI.display(admin, "&aEstatísticas do jogador &f" + target.getName() + " &aresetadas.");
+                FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_STATS_RESET, "player", target.getName()));
             }
 
             case "editar" -> {
                 if (args.length < 6) {
-                    sendError(admin, "&cUso: /clan admin dados editar jogadores <nick> <kills,role> <valor>");
+                    sendError(admin, ClanMessages.format(ClanMessages.ERR_USAGE,
+                            "usage", "/clan admin dados editar jogadores <nick> <kills,role> <valor>"));
                     return;
                 }
 
                 if (clan == null) {
-                    sendError(admin, "&cEste jogador não pertence a um clã para ser editado.");
+                    sendError(admin, ClanMessages.ERR_NOT_IN_CLAN);
                     return;
                 }
 
                 MemberData data = clan.getMemberData(uuid);
                 if (data == null) {
-                    sendError(admin, "&cMetadados do jogador não encontrados no clã.");
+                    sendError(admin, ClanMessages.ERR_MEMBER_NOT_IN_CLAN);
                     return;
                 }
 
@@ -244,14 +252,15 @@ public class DadosAdminSubCommand extends SubCommand {
                         ClanHandler.saveClan(clan);
 
                         AnarchyClans.l.info("[ADMIN] " + admin.getName() + " definiu as kills de " + target.getName() + " para " + kills);
-                        FeedbackAPI.display(admin, "&aKills de &f" + target.getName() + " &adefinidas para &f" + kills + "&a.");
+                        FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_KILLS_SET,
+                                "player", target.getName(), "value", String.valueOf(kills)));
                     } catch (NumberFormatException e) {
-                        sendError(admin, "&cO valor de kills deve ser um número inteiro.");
+                        sendError(admin, ClanMessages.ERR_ADMIN_QUANTITY);
                     }
                 } else if (field.equals("role")) {
                     ClanRoles role = ClanRoles.getRole(valueStr);
                     if (role == null) {
-                        sendError(admin, "&cCargo inválido. Opções: Líder, Sub-Líder, Capitão, Recrutador, Leal, Membro, Recruta.");
+                        sendError(admin, ClanMessages.ERR_ROLE_INVALID);
                         return;
                     }
 
@@ -259,13 +268,14 @@ public class DadosAdminSubCommand extends SubCommand {
                     ClanHandler.saveClan(clan);
 
                     AnarchyClans.l.info("[ADMIN] " + admin.getName() + " definiu o cargo de " + target.getName() + " para " + role.getLabel());
-                    FeedbackAPI.display(admin, "&aCargo de &f" + target.getName() + " &adefinido para &f" + role.getLabel() + "&a.");
+                    FeedbackAPI.display(admin, ClanMessages.format(ClanMessages.ADMIN_ROLE_SET,
+                            "player", target.getName(), "role", role.getLabel()));
                 } else {
-                    sendError(admin, "&cCampo inválido. Escolha 'kills' ou 'role'.");
+                    sendError(admin, ClanMessages.ERR_ADMIN_INVALID_FIELD);
                 }
             }
 
-            default -> sendError(admin, "&cAção inválida. Opções: 'deletar', 'editar' ou 'resetar'.");
+            default -> sendError(admin, ClanMessages.ERR_ADMIN_INVALID_ACTION);
         }
     }
 }

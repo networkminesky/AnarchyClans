@@ -7,6 +7,7 @@ import anarchy.minesky.data.Clan;
 import anarchy.minesky.data.MemberData;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -46,13 +47,13 @@ public class PromoteAdminSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 3) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
         if (!target.hasPlayedBefore() && !target.isOnline()) {
-            sendError(player, "&cJogador '" + args[1] + "' não encontrado.");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_PLAYER_NOT_FOUND, "player", args[1]));
             return;
         }
 
@@ -60,19 +61,19 @@ public class PromoteAdminSubCommand extends SubCommand {
         Clan clan = ClanHandler.getClanByPlayer(targetUUID);
 
         if (clan == null) {
-            sendError(player, "&cEste jogador não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         ClanRoles newRole = ClanRoles.getRole(args[2]);
         if (newRole == null) {
-            sendError(player, "&cCargo inválido. Use: Líder, Sub-Líder, Capitão, Recrutador, Leal, Membro ou Recruta.");
+            sendError(player, ClanMessages.ERR_ROLE_INVALID);
             return;
         }
 
         ClanRoles currentRole = clan.getRole(targetUUID);
         if (currentRole == newRole) {
-            sendError(player, "&cEste jogador já possui o cargo " + newRole.getLabel() + ".");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_ROLE_ALREADY, "role", newRole.getLabel()));
             return;
         }
 
@@ -95,13 +96,15 @@ public class PromoteAdminSubCommand extends SubCommand {
 
         AnarchyClans.l.info("[ADMIN] " + player.getName() + " promoveu " + targetName + " para " + roleLabel + " no clã " + clan.getName());
 
-        ClanHandler.broadcastClanMessage(clan, "&f" + targetName + " &afoi promovido a &f" + roleLabel + "&a.");
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_PROMOTED,
+                "player", targetName, "role", roleLabel, "actor", player.getName()));
 
-        FeedbackAPI.display(player, "&aVocê promoveu &f" + targetName + " &apara &f" + roleLabel + "&a no clã &f" + clan.getName() + "&a.");
+        FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_PROMOTE,
+                "player", targetName, "role", roleLabel, "clan", clan.getName()));
 
         Player targetOnline = target.getPlayer();
         if (targetOnline != null && targetOnline.isOnline()) {
-            FeedbackAPI.display(targetOnline, "&aVocê foi promovido a &f" + roleLabel + "&a no clã!");
+            FeedbackAPI.display(targetOnline, ClanMessages.format(ClanMessages.OK_PROMOTED_YOU, "role", roleLabel));
         }
     }
 }

@@ -3,9 +3,11 @@ package anarchy.minesky.commands.subcommands.clans;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static anarchy.minesky.commands.ClanCommand.sendError;
+import static anarchy.minesky.commands.ClanCommand.sendSuccess;
 
 public class DemoteSubCommand extends SubCommand {
 
@@ -46,19 +49,19 @@ public class DemoteSubCommand extends SubCommand {
     public void perform(Player player, String[] args) {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a um clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         ClanRoles playerRole = clan.getRole(player.getUniqueId());
 
         if (!ClanRoles.isLeaders(playerRole)) {
-            sendError(player, "&cApenas líderes podem rebaixar membros.");
+            sendError(player, ClanMessages.ERR_LEADERS_DEMOTE);
             return;
         }
 
         if (args.length < 2) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
@@ -66,29 +69,29 @@ public class DemoteSubCommand extends SubCommand {
         UUID targetUUID = target.getUniqueId();
 
         if (targetUUID.equals(player.getUniqueId())) {
-            sendError(player, "&cVocê não pode rebaixar a si mesmo.");
+            sendError(player, ClanMessages.ERR_CANNOT_DEMOTE_SELF);
             return;
         }
 
         if (!clan.getMembers().containsKey(targetUUID)) {
-            sendError(player, "&cEste jogador não pertence ao seu clã.");
+            sendError(player, ClanMessages.ERR_TARGET_NOT_IN_CLAN);
             return;
         }
 
         ClanRoles targetRole = clan.getRole(targetUUID);
 
         if (targetRole == ClanRoles.LEADER) {
-            sendError(player, "&cVocê não pode rebaixar o líder supremo do clã.");
+            sendError(player, ClanMessages.ERR_CANNOT_DEMOTE_LEADER);
             return;
         }
 
         if (targetRole == ClanRoles.RECRUIT) {
-            sendError(player, "&cEste membro já está no cargo mais baixo (Recruta).");
+            sendError(player, ClanMessages.ERR_ROLE_LOWEST);
             return;
         }
 
         if (!playerRole.isHigherThan(targetRole)) {
-            sendError(player, "&cVocê só pode rebaixar membros com cargo inferior ao seu.");
+            sendError(player, ClanMessages.ERR_CANNOT_DEMOTE);
             return;
         }
 
@@ -102,13 +105,15 @@ public class DemoteSubCommand extends SubCommand {
 
         AnarchyClans.l.info("[CLÃS] " + player.getName() + " rebaixou " + targetName + " para " + roleLabel + " no clã " + clan.getName());
 
-        ClanHandler.broadcastClanMessage(clan, "&f" + targetName + " &cfoi rebaixado para &f" + roleLabel + "&c por &f" + player.getName() + "&c.");
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_DEMOTED,
+                "player", targetName, "role", roleLabel, "actor", player.getName()));
 
-        FeedbackAPI.display(player, "&aVocê rebaixou &f" + targetName + " &apara &f" + roleLabel + "&a.");
+        sendSuccess(player, ClanMessages.format(ClanMessages.OK_DEMOTED_TARGET, "player", targetName, "role", roleLabel));
 
         Player targetOnline = target.getPlayer();
         if (targetOnline != null && targetOnline.isOnline()) {
-            FeedbackAPI.display(targetOnline, "&cVocê foi rebaixado para &f" + roleLabel + "&c.");
+            FeedbackAPI.display(targetOnline, ClanMessages.format(ClanMessages.OK_DEMOTED_YOU, "role", roleLabel));
+            UiSoundsAPI.error(targetOnline);
         }
     }
 }

@@ -2,12 +2,13 @@ package anarchy.minesky.commands.subcommands.clans;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
+import anarchy.minesky.commands.ClanCommand;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.handlers.requests.ClanRequestHandler;
 import anarchy.minesky.handlers.requests.ClanRequestType;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -49,13 +50,13 @@ public class RivalSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 2) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a um clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
@@ -63,14 +64,14 @@ public class RivalSubCommand extends SubCommand {
 
         boolean isListAction = action.equals("listar") || action.equals("list") || action.equals("lista");
         if (!ClanRoles.isLeaders(clan.getRole(player.getUniqueId())) && !isListAction) {
-            sendError(player, "&cApenas líderes podem gerenciar rivalidades.");
+            sendError(player, ClanMessages.ERR_LEADERS_RIVAL);
             return;
         }
 
         switch (action) {
             case "adicionar", "add" -> {
                 if (args.length < 3) {
-                    sendError(player, "&cUso: /clan rival adicionar <tag>");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", "/clan rival adicionar <tag>"));
                     return;
                 }
 
@@ -78,34 +79,34 @@ public class RivalSubCommand extends SubCommand {
                 Clan targetClan = ClanHandler.getClanByTag(targetTag);
 
                 if (targetClan == null) {
-                    sendError(player, "&cClã '" + targetTag + "' não encontrado.");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", targetTag));
                     return;
                 }
 
                 if (targetClan.getId().equals(clan.getId())) {
-                    sendError(player, "&cVocê não pode declarar rivalidade com seu próprio clã.");
+                    sendError(player, ClanMessages.ERR_OWN_CLAN);
                     return;
                 }
 
                 if (clan.isAlly(targetClan)) {
-                    sendError(player, "&cO clã " + targetClan.getName() + " é seu aliado. Rompa a aliança antes.");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_RIVAL_IS_ALLY, "clan", targetClan.getName()));
                     return;
                 }
 
                 if (clan.isRival(targetClan)) {
-                    sendError(player, "&cSeu clã já é rival de " + targetClan.getName() + ".");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_RIVAL_EXISTS, "clan", targetClan.getName()));
                     return;
                 }
 
                 ClanHandler.addRival(clan, targetClan, player);
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " declarou rivalidade com " + targetClan.getName());
 
-                FeedbackAPI.display(player, "&cRivalidade declarada com &f" + targetClan.getName() + "&c!");
+                ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_RIVAL_DECLARED, "clan", targetClan.getName()));
             }
 
             case "remover", "remove" -> {
                 if (args.length < 3) {
-                    sendError(player, "&cUso: /clan rival remover <tag>");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", "/clan rival remover <tag>"));
                     return;
                 }
 
@@ -113,32 +114,33 @@ public class RivalSubCommand extends SubCommand {
                 Clan targetClan = ClanHandler.getClanByTag(targetTag);
 
                 if (targetClan == null) {
-                    sendError(player, "&cClã '" + targetTag + "' não encontrado.");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", targetTag));
                     return;
                 }
 
                 if (targetClan.getId().equals(clan.getId())) {
-                    sendError(player, "&cVocê não pode alterar rivalidade com seu próprio clã.");
+                    sendError(player, ClanMessages.ERR_OWN_CLAN);
                     return;
                 }
 
                 if (!clan.isRival(targetClan)) {
-                    sendError(player, "&cSeu clã não possui rivalidade com " + targetClan.getName() + ".");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_RIVAL_NOT_FOUND, "clan", targetClan.getName()));
                     return;
                 }
 
                 ClanRequestHandler rivalHandler = plugin.getRequestManager().getHandler(ClanRequestType.RIVAL);
 
                 if (rivalHandler.hasRequest(targetClan) && clan.equals(rivalHandler.getRequestClan(targetClan))) {
-                    sendError(player, "&cO pedido de paz já foi enviado para este clã.");
+                    sendError(player, ClanMessages.ERR_PEACE_REQUEST_SENT);
                     return;
                 }
 
                 rivalHandler.sendRequest(clan, targetClan, player);
-                ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7enviou um pedido de paz para &f" + targetClan.getName() + "&7.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_PEACE_REQUEST,
+                        "player", player.getName(), "clan", targetClan.getName()));
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " enviou pedido de paz para " + targetClan.getName());
 
-                FeedbackAPI.display(player, "&aPedido de paz enviado para &f" + targetClan.getName() + "&a!");
+                ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_PEACE_REQUEST, "clan", targetClan.getName()));
             }
 
             case "listar", "list", "lista" -> {
@@ -147,7 +149,7 @@ public class RivalSubCommand extends SubCommand {
                 if (args.length >= 3) {
                     targetClan = ClanHandler.getClanByTag(args[2]);
                     if (targetClan == null) {
-                        sendError(player, "&cClã '" + args[2] + "' não encontrado.");
+                        sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", args[2]));
                         return;
                     }
                 }
@@ -157,20 +159,22 @@ public class RivalSubCommand extends SubCommand {
                         .filter(Objects::nonNull)
                         .toList();
 
-                player.sendMessage(Utils.c("&7Rivais de &f" + targetClan.getName() + " &8[" + targetClan.getTag() + "&8]&7:"));
+                player.sendMessage(Utils.c(ClanMessages.format(ClanMessages.LIST_RIVALS_HEADER,
+                        "clan", ClanMessages.clanLabel(targetClan.getName(), targetClan.getTag()))));
 
                 if (rivals.isEmpty()) {
-                    player.sendMessage(Utils.c("&7(Nenhuma rivalidade ativa)"));
+                    player.sendMessage(Utils.c(ClanMessages.LIST_EMPTY_RIVALS));
                 } else {
                     for (Clan rival : rivals) {
-                        player.sendMessage(Utils.c(" &7• &f" + rival.getName() + " &8[" + rival.getTag() + "&8]"));
+                        player.sendMessage(Utils.c(ClanMessages.format(ClanMessages.LIST_ENTRY,
+                                "clan", ClanMessages.clanLabel(rival.getName(), rival.getTag()))));
                     }
                 }
 
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
             }
 
-            default -> sendError(player, "&cSubcomando inválido. Uso: " + getUsage());
+            default -> sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
         }
     }
 }

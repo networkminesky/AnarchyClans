@@ -2,15 +2,15 @@ package anarchy.minesky.commands.subcommands.clans;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
+import anarchy.minesky.commands.ClanCommand;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.handlers.requests.ClanRequestHandler;
 import anarchy.minesky.handlers.requests.ClanRequestType;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -59,20 +59,20 @@ public class AcceptSubCommand extends SubCommand {
         boolean hasRivalRequest = ownClan != null && rivalHandler.hasRequest(ownClan);
 
         if (!hasInvite && !hasAllyRequest && !hasRivalRequest) {
-            sendError(player, "&cVocê não tem pedidos pendentes.");
+            sendError(player, ClanMessages.ERR_NO_PENDING_REQUESTS);
             return;
         }
 
         if (hasAllyRequest) {
             if (!ClanRoles.isLeaders(ownClan.getRole(playerId))) {
-                sendError(player, "&cApenas líderes podem aceitar alianças.");
+                sendError(player, ClanMessages.ERR_LEADERS_ACCEPT_ALLY);
                 return;
             }
 
             Clan allyClan = allyHandler.getRequestClan(ownClan);
             if (allyClan == null) {
                 allyHandler.removeRequest(ownClan);
-                sendError(player, "&cO clã solicitante não foi encontrado.");
+                sendError(player, ClanMessages.ERR_REQUESTER_NOT_FOUND);
                 return;
             }
 
@@ -80,21 +80,20 @@ public class AcceptSubCommand extends SubCommand {
             allyHandler.removeRequest(ownClan);
 
             AnarchyClans.l.info("[Clãs] " + player.getName() + " aceitou aliança com " + allyClan.getName());
-            FeedbackAPI.display(player, "&aAliança selada com &f" + allyClan.getName() + "&a!");
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
+            ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_ALLY_SEALED, "clan", allyClan.getName()));
             return;
         }
 
         if (hasRivalRequest) {
             if (!ClanRoles.isLeaders(ownClan.getRole(playerId))) {
-                sendError(player, "&cApenas líderes podem aceitar pedidos de paz.");
+                sendError(player, ClanMessages.ERR_LEADERS_ACCEPT_PEACE);
                 return;
             }
 
             Clan rivalClan = rivalHandler.getRequestClan(ownClan);
             if (rivalClan == null) {
                 rivalHandler.removeRequest(ownClan);
-                sendError(player, "&cO clã solicitante não foi encontrado.");
+                sendError(player, ClanMessages.ERR_REQUESTER_NOT_FOUND);
                 return;
             }
 
@@ -102,37 +101,37 @@ public class AcceptSubCommand extends SubCommand {
             rivalHandler.removeRequest(ownClan);
 
             AnarchyClans.l.info("[Clãs] " + player.getName() + " aceitou pedido de paz com " + rivalClan.getName());
-            FeedbackAPI.display(player, "&aPaz selada com &f" + rivalClan.getName() + "&a!");
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
+            ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_PEACE_SEALED, "clan", rivalClan.getName()));
             return;
         }
 
         if (hasInvite) {
             if (ClanHandler.hasClan(player)) {
-                sendError(player, "&cVocê já pertence a um clã. Saia dele antes de aceitar outro convite.");
+                sendError(player, ClanMessages.ERR_ACCEPT_HAS_CLAN);
                 return;
             }
 
             Clan clan = plugin.getInviteHandler().getInviteClan(playerId);
             if (clan == null || ClanHandler.getClanByID(clan.getId()) == null) {
                 plugin.getInviteHandler().removeInvite(playerId);
-                sendError(player, "&cO clã do convite não existe mais.");
+                sendError(player, ClanMessages.ERR_INVITE_CLAN_GONE);
                 return;
             }
 
             clan = ClanHandler.getClanByID(clan.getId());
             if (!ClanHandler.tryAddMember(player, clan)) {
                 plugin.getInviteHandler().removeInvite(playerId);
-                sendError(player, "&cO clã atingiu o limite de membros (" + clan.getMemberLimit() + ").");
+                sendError(player, ClanMessages.format(ClanMessages.ERR_MEMBER_LIMIT, "limit", String.valueOf(clan.getMemberLimit())));
                 return;
             }
 
             plugin.getInviteHandler().removeInvite(playerId);
             AnarchyClans.l.info("[Clãs] " + player.getName() + " aceitou o convite do clã " + clan.getName());
-            Bukkit.broadcastMessage(Utils.c("&b" + player.getName() + " &7entrou para o clã &f" + clan.getName() + " &8[" + clan.getTag() + "&8]"));
+            Bukkit.broadcastMessage(Utils.c(ClanMessages.format(ClanMessages.GLOBAL_CLAN_JOINED,
+                    "player", player.getName(),
+                    "clan", ClanMessages.clanLabel(clan.getName(), clan.getTag()))));
 
-            FeedbackAPI.display(player, "&aVocê entrou para o clã &f" + clan.getName() + "&a!");
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
+            ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_JOINED_CLAN, "clan", clan.getName()));
         }
     }
 }

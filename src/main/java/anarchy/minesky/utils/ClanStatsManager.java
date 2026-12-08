@@ -49,8 +49,11 @@ public class ClanStatsManager {
         }
     }
 
-    private static double calculateKdr(int kills, int deaths) {
-        return (deaths <= 0) ? kills : ((double) kills / deaths);
+    public static double calculateKdr(int kills, int deaths) {
+        if (deaths <= 0) {
+            return kills;
+        }
+        return (double) kills / deaths;
     }
 
     private static int parseIntSafe(Object value) {

@@ -29,4 +29,48 @@ public class AnarchyVanishHook {
             return false;
         }
     }
+
+  /**
+     * Se o alvo deve aparecer em listagens para o visualizador (respeita {@link VanishAPI#canSee}).
+     */
+    public static boolean isVisibleTo(Player viewer, UUID targetUuid) {
+        if (targetUuid == null) {
+            return false;
+        }
+
+        Player target = Bukkit.getPlayer(targetUuid);
+        if (target != null && target.isOnline()) {
+            if (!isPlayerVanished(target)) {
+                return true;
+            }
+            if (viewer != null && viewer.getUniqueId().equals(targetUuid)) {
+                return true;
+            }
+            if (viewer == null) {
+                return false;
+            }
+            try {
+                return VanishAPI.canSee(viewer, target);
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        try {
+            if (VanishAPI.isInvisibleOffline(targetUuid)) {
+                return viewer != null && viewer.getUniqueId().equals(targetUuid);
+            }
+        } catch (Throwable ignored) {
+            return true;
+        }
+        return true;
+    }
+
+    public static boolean isVisibleOnlineMember(Player viewer, UUID uuid) {
+        Player online = Bukkit.getPlayer(uuid);
+        if (online == null || !online.isOnline()) {
+            return false;
+        }
+        return isVisibleTo(viewer, uuid);
+    }
 }

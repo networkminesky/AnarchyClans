@@ -2,12 +2,13 @@ package anarchy.minesky.commands.subcommands.clans;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
+import anarchy.minesky.commands.ClanCommand;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.handlers.requests.ClanRequestHandler;
 import anarchy.minesky.handlers.requests.ClanRequestType;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -49,13 +50,13 @@ public class AllySubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 2) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
@@ -63,7 +64,7 @@ public class AllySubCommand extends SubCommand {
 
         boolean isListAction = action.equals("listar") || action.equals("list") || action.equals("lista");
         if (!ClanRoles.isLeaders(clan.getRole(player.getUniqueId())) && !isListAction) {
-            sendError(player, "&cApenas líderes podem gerenciar alianças.");
+            sendError(player, ClanMessages.ERR_LEADERS_ALLIANCE);
             return;
         }
 
@@ -72,7 +73,7 @@ public class AllySubCommand extends SubCommand {
         switch (action) {
             case "adicionar", "add" -> {
                 if (args.length < 3) {
-                    sendError(player, "&cUso: /clan aliado adicionar <tag>");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", "/clan aliado adicionar <tag>"));
                     return;
                 }
 
@@ -80,40 +81,41 @@ public class AllySubCommand extends SubCommand {
                 Clan targetClan = ClanHandler.getClanByTag(targetTag);
 
                 if (targetClan == null) {
-                    sendError(player, "&cClã '" + targetTag + "' não encontrado.");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", targetTag));
                     return;
                 }
 
                 if (targetClan.getId().equals(clan.getId())) {
-                    sendError(player, "&cVocê não pode formar aliança com seu próprio clã.");
+                    sendError(player, ClanMessages.ERR_OWN_CLAN);
                     return;
                 }
 
                 if (clan.isRival(targetClan)) {
-                    sendError(player, "&cVocê não pode se aliar a um clã rival. Remova a rivalidade antes.");
+                    sendError(player, ClanMessages.ERR_ALLY_IS_RIVAL);
                     return;
                 }
 
                 if (clan.isAlly(targetClan)) {
-                    sendError(player, "&cSeu clã já possui aliança com " + targetClan.getName() + ".");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_ALLY_EXISTS, "clan", targetClan.getName()));
                     return;
                 }
 
                 if (allyHandler.hasRequest(targetClan) && clan.equals(allyHandler.getRequestClan(targetClan))) {
-                    sendError(player, "&cO pedido de aliança já foi enviado para este clã.");
+                    sendError(player, ClanMessages.ERR_ALLY_REQUEST_SENT);
                     return;
                 }
 
                 allyHandler.sendRequest(clan, targetClan, player);
-                ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7enviou um pedido de aliança para &f" + targetClan.getName() + "&7.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_ALLY_REQUEST,
+                        "player", player.getName(), "clan", targetClan.getName()));
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " enviou pedido de aliança para " + targetClan.getName());
 
-                FeedbackAPI.display(player, "&aPedido de aliança enviado para &f" + targetClan.getName() + "&a!");
+                ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_ALLY_REQUEST, "clan", targetClan.getName()));
             }
 
             case "remover", "remove" -> {
                 if (args.length < 3) {
-                    sendError(player, "&cUso: /clan aliado remover <tag>");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", "/clan aliado remover <tag>"));
                     return;
                 }
 
@@ -121,24 +123,24 @@ public class AllySubCommand extends SubCommand {
                 Clan targetClan = ClanHandler.getClanByTag(targetTag);
 
                 if (targetClan == null) {
-                    sendError(player, "&cClã '" + targetTag + "' não encontrado.");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", targetTag));
                     return;
                 }
 
                 if (targetClan.getId().equals(clan.getId())) {
-                    sendError(player, "&cVocê não pode remover aliança com seu próprio clã.");
+                    sendError(player, ClanMessages.ERR_OWN_CLAN);
                     return;
                 }
 
                 if (!clan.isAlly(targetClan)) {
-                    sendError(player, "&cSeu clã não possui aliança com " + targetClan.getName() + ".");
+                    sendError(player, ClanMessages.format(ClanMessages.ERR_ALLY_NOT_FOUND, "clan", targetClan.getName()));
                     return;
                 }
 
                 ClanHandler.removeAlly(clan, targetClan, player);
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " rompeu a aliança com " + targetClan.getName());
 
-                FeedbackAPI.display(player, "&cAliança com &f" + targetClan.getName() + " &crompida.");
+                ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_ALLY_BROKEN, "clan", targetClan.getName()));
             }
 
             case "listar", "list", "lista" -> {
@@ -146,7 +148,7 @@ public class AllySubCommand extends SubCommand {
                 if (args.length >= 3) {
                     targetClan = ClanHandler.getClanByTag(args[2]);
                     if (targetClan == null) {
-                        sendError(player, "&cClã '" + args[2] + "' não encontrado.");
+                        sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", args[2]));
                         return;
                     }
                 }
@@ -156,20 +158,22 @@ public class AllySubCommand extends SubCommand {
                         .filter(Objects::nonNull)
                         .toList();
 
-                player.sendMessage(Utils.c("&7Alianças de &f" + targetClan.getName() + " &8[" + targetClan.getTag() + "&8]&7:"));
+                player.sendMessage(Utils.c(ClanMessages.format(ClanMessages.LIST_ALLIES_HEADER,
+                        "clan", ClanMessages.clanLabel(targetClan.getName(), targetClan.getTag()))));
 
                 if (allies.isEmpty()) {
-                    player.sendMessage(Utils.c("&7(Nenhuma aliança ativa)"));
+                    player.sendMessage(Utils.c(ClanMessages.LIST_EMPTY_ALLIES));
                 } else {
                     for (Clan ally : allies) {
-                        player.sendMessage(Utils.c(" &7• &f" + ally.getName() + " &8[" + ally.getTag() + "&8]"));
+                        player.sendMessage(Utils.c(ClanMessages.format(ClanMessages.LIST_ENTRY,
+                                "clan", ClanMessages.clanLabel(ally.getName(), ally.getTag()))));
                     }
                 }
 
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
             }
 
-            default -> sendError(player, "&cSubcomando inválido. Uso: " + getUsage());
+            default -> sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
         }
     }
 }

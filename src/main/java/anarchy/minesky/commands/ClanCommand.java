@@ -8,8 +8,9 @@ import anarchy.minesky.commands.subcommands.clans.admin.*;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.dialogs.ClanDialog;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
-import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -81,7 +82,7 @@ public class ClanCommand implements CommandExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String lbl, @NotNull String[] args) {
         if (!(s instanceof Player player)) {
-            s.sendMessage(Utils.c("&cComando exclusivo para jogadores."));
+            s.sendMessage(Utils.c(ClanMessages.ERR_PLAYER_ONLY));
             return true;
         }
 
@@ -99,12 +100,12 @@ public class ClanCommand implements CommandExecutor {
 
         if (subName.equals("admin")) {
             if (!player.hasPermission("anarchyclans.admin")) {
-                sendError(player, "&cVocê não tem permissão.");
+                sendError(player, ClanMessages.ERR_NO_PERMISSION);
                 return true;
             }
 
             if (args.length < 2) {
-                sendError(player, "&cUse: /clan admin <subcomando>");
+                sendError(player, ClanMessages.ERR_ADMIN_USAGE);
                 return true;
             }
 
@@ -112,7 +113,7 @@ public class ClanCommand implements CommandExecutor {
             Optional<SubCommand> sub = getAdminSubCommand(adminCmd);
 
             if (sub.isEmpty()) {
-                sendError(player, "&cSubcomando de admin não encontrado.");
+                sendError(player, ClanMessages.ERR_ADMIN_SUB_NOT_FOUND);
                 return true;
             }
 
@@ -122,26 +123,29 @@ public class ClanCommand implements CommandExecutor {
 
         getSubCommand(subName).ifPresentOrElse(sub -> {
             if (sub.getAdminCommand()) {
-                sendError(player, "&cComando não encontrado. Use /clan ajuda.");
+                sendError(player, ClanMessages.ERR_COMMAND_NOT_FOUND);
                 return;
             }
             if (!canUse(player, sub)) {
-                sendError(player, "&cVocê não tem permissão.");
+                sendError(player, ClanMessages.ERR_NO_PERMISSION);
                 return;
             }
             sub.perform(player, args);
-        }, () -> sendError(player, "&cComando não encontrado. Use /clan ajuda."));
+        }, () -> sendError(player, ClanMessages.ERR_COMMAND_NOT_FOUND));
 
         return true;
     }
 
     public void commandList(CommandSender s) {
-        s.sendMessage(Utils.c("&8----------------------------------------"));
-        s.sendMessage(Utils.c("&6&lComandos do Clã:"));
+        s.sendMessage(Utils.c(ClanMessages.LIST_HELP_HEADER));
+        s.sendMessage(Utils.c(ClanMessages.LIST_HELP_DIVIDER));
         subCommands.stream()
                 .filter(sub -> canUse(s, sub))
-                .forEach(sub -> s.sendMessage(Utils.c(" &e" + sub.getUsage() + " &7- " + sub.getDescription())));
-        s.sendMessage(Utils.c("&8----------------------------------------"));
+                .forEach(sub -> s.sendMessage(Utils.c(ClanMessages.format(
+                        ClanMessages.LIST_HELP_LINE,
+                        "usage", sub.getUsage(),
+                        "description", sub.getDescription()))));
+        s.sendMessage(Utils.c(ClanMessages.LIST_HELP_DIVIDER));
     }
 
     public static boolean canUse(CommandSender sender, SubCommand sub) {
@@ -154,6 +158,11 @@ public class ClanCommand implements CommandExecutor {
 
     public static void sendError(Player player, String message) {
         FeedbackAPI.display(player, message, FeedbackPriority.HIGH);
-        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
+        UiSoundsAPI.error(player);
+    }
+
+    public static void sendSuccess(Player player, String message) {
+        FeedbackAPI.display(player, message, FeedbackPriority.NORMAL);
+        UiSoundsAPI.success(player);
     }
 }

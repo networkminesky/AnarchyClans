@@ -4,9 +4,11 @@ import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.config.Config;
 import anarchy.minesky.core.api.dialogapi.DialogAPI;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 
 import static anarchy.minesky.dialogs.ClanDialogTheme.*;
@@ -16,7 +18,6 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import java.util.EnumSet;
@@ -74,12 +75,13 @@ public class ClanRequestHandler {
         }
 
         AtomicInteger count = new AtomicInteger(0);
+        String actionName = getTypeName();
 
         ScheduledTask task = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, scheduledTask -> {
             if (count.getAndIncrement() >= Config.InviteDuration || !notifyTargetClan(target, requester)) {
                 removeRequest(target);
                 ClanHandler.broadcastClanMessage(requester,
-                        "&cO pedido de " + getTypeName() + " enviado para &f" + target.getName() + " &cexpirou.");
+                        ClanMessages.broadcast(ClanMessages.BC_REQUEST_EXPIRED, "action", actionName, "clan", target.getName()));
                 scheduledTask.cancel();
             }
         }, 1L, 20L * 60);
@@ -108,36 +110,38 @@ public class ClanRequestHandler {
         String cleanTag = Utils.getTag(requester.getTag());
         String acceptCmd = "/clan aceitar";
         String rejectCmd = "/clan rejeitar";
-        String actionName = type == ClanRequestType.ALLY ? "aliança" : "paz";
-        String text = "&7O clã &f" + requester.getName() + " &8[" + cleanTag + "&8] &7enviou um pedido de &f" + actionName + "&7.";
+        String actionName = getTypeName();
+        String text = ClanMessages.format(ClanMessages.NOTIFY_REQUEST,
+                "clan", ClanMessages.clanLabel(requester.getName(), cleanTag),
+                "action", actionName);
 
         player.getScheduler().run(plugin, task -> {
-            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
+            UiSoundsAPI.tell(player);
 
             if (isBedrock(player)) {
-                String body = sc(MUTED, "Pedido de ") + c(TEXT, actionName)
-                        + "\n" + c(TEXT, requester.getName() + " ") + tagBracket(cleanTag);
+                String body = TEXT + "Pedido de " + MUTED + actionName + "\n"
+                        + TEXT + requester.getName() + " " + tagBracket(cleanTag);
                 MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                        .title(sc(ACCENT, "Pedido de " + actionName))
-                        .multiActionColumns(2);
+                        .title(TITLE_SUB + "Pedido de " + actionName)
+                        .multiActionColumns(1);
                 dialogBody(dialog, body);
                 dialog.button(confirmPositive("Aceitar", p -> p.performCommand("clan aceitar")));
-                dialog.cancelButton(sc(DANGER, "Recusar"), p -> p.performCommand("clan rejeitar"));
+                dialog.button(confirmDanger("Recusar", p -> p.performCommand("clan rejeitar")));
                 dialog.show(player);
                 return;
             }
 
-            player.sendMessage(Utils.c("&b📩 " + text));
+            player.sendMessage(Utils.c(text));
             player.sendMessage(buildOptions(acceptCmd, rejectCmd));
 
         }, null);
     }
 
     private Component buildOptions(String acceptCmd, String rejectCmd) {
-        Component accept = createOption("&a[Aceitar]", "&aClique para aceitar", acceptCmd);
-        Component reject = createOption("&c[Recusar]", "&cClique para recusar", rejectCmd);
+        Component accept = createOption(ClanMessages.NOTIFY_ACCEPT, ClanMessages.NOTIFY_ACCEPT_HOVER, acceptCmd);
+        Component reject = createOption(ClanMessages.NOTIFY_REJECT, ClanMessages.NOTIFY_REJECT_HOVER, rejectCmd);
 
-        return LegacyComponentSerializer.legacySection().deserialize(Utils.c("&7Resposta: "))
+        return LegacyComponentSerializer.legacySection().deserialize(Utils.c(ClanMessages.NOTIFY_RESPONSE))
                 .append(accept)
                 .append(Component.text(" "))
                 .append(reject);

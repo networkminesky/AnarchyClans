@@ -2,11 +2,13 @@ package anarchy.minesky.commands.subcommands.clans;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
+import anarchy.minesky.commands.ClanCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.hooks.AnarchyEconomyHook;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.ClanSecurity;
 import org.bukkit.entity.Player;
 
@@ -51,23 +53,24 @@ public class BankSubCommand extends SubCommand {
     public void perform(Player player, String[] args) {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a um clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         if (args.length < 2 || args[1].equalsIgnoreCase("saldo")) {
-            FeedbackAPI.display(player, "&7Saldo do clã: &a$" + clan.getBalance());
+            FeedbackAPI.display(player, ClanMessages.format(ClanMessages.INFO_BANK_BALANCE,
+                    "amount", ClanMessages.moneyGreen(clan.getBalance())));
             return;
         }
 
         if (args.length < 3) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
         OptionalInt parsed = ClanSecurity.parseBankAmount(args[2]);
         if (parsed.isEmpty()) {
-            sendError(player, "&cValor inválido.");
+            sendError(player, ClanMessages.ERR_INVALID_VALUE);
             return;
         }
         int value = parsed.getAsInt();
@@ -77,19 +80,19 @@ public class BankSubCommand extends SubCommand {
         switch (action) {
             case "depositar", "deposit" -> handleDeposit(player, clan, value);
             case "sacar", "withdraw" -> handleWithdraw(player, clan, value);
-            default -> sendError(player, "&cOpção inválida. Use /clan banco <depositar,sacar,saldo> [quantidade]");
+            default -> sendError(player, ClanMessages.ERR_INVALID_OPTION);
         }
     }
 
     private boolean beginBankTransaction(Player player) {
         UUID id = player.getUniqueId();
         if (!BANK_IN_FLIGHT.add(id)) {
-            sendError(player, "&cAguarde um momento antes de outra transação.");
+            sendError(player, ClanMessages.ERR_WAIT_TRANSACTION);
             return false;
         }
         if (!ClanSecurity.tryBankAction(id)) {
             BANK_IN_FLIGHT.remove(id);
-            sendError(player, "&cAguarde um momento antes de outra transação.");
+            sendError(player, ClanMessages.ERR_WAIT_TRANSACTION);
             return false;
         }
         return true;
@@ -101,7 +104,7 @@ public class BankSubCommand extends SubCommand {
 
     private void handleDeposit(Player player, Clan clan, int value) {
         if (ClanHandler.getClanByPlayer(player.getUniqueId()) != clan) {
-            sendError(player, "&cVocê não pertence mais a este clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN_ANYMORE);
             return;
         }
 
@@ -112,7 +115,7 @@ public class BankSubCommand extends SubCommand {
         AnarchyEconomyHook.withdraw(player, value, success -> {
             try {
             if (!success) {
-                sendError(player, "&cVocê não possui saldo suficiente.");
+                sendError(player, ClanMessages.ERR_INSUFFICIENT_BALANCE);
                 return;
             }
 
@@ -123,15 +126,18 @@ public class BankSubCommand extends SubCommand {
                             AnarchyClans.l.warning("[CLÃS] Falha ao reembolsar depósito de " + player.getName());
                         }
                     });
-                    sendError(player, "&cNão foi possível creditar o banco do clã.");
+                    sendError(player, ClanMessages.ERR_BANK_CREDIT_FAILED);
                     return;
                 }
             }
             ClanHandler.saveClanImmediately(clan);
             ClanSecurity.recordBankAction(player.getUniqueId());
 
-            ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7depositou &a$" + value + " &7no banco do clã.");
-            FeedbackAPI.display(player, "&aVocê depositou &f$" + value + " &ano banco do clã. &7Saldo atual: &a$" + clan.getBalance() + ".");
+            ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_DEPOSIT,
+                    "player", player.getName(), "amount", ClanMessages.moneyGreen(value)));
+            ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_DEPOSIT,
+                    "amount", ClanMessages.moneyGreen(value),
+                    "balance", ClanMessages.moneyGreen(clan.getBalance())));
             AnarchyClans.l.info("[CLÃS] " + player.getName() + " depositou $" + value + " no clã " + clan.getName());
             } finally {
                 endBankTransaction(player.getUniqueId());
@@ -141,12 +147,12 @@ public class BankSubCommand extends SubCommand {
 
     private void handleWithdraw(Player player, Clan clan, int value) {
         if (!ClanRoles.isLeaders(clan.getRole(player.getUniqueId()))) {
-            sendError(player, "&cApenas líderes podem sacar do banco do clã.");
+            sendError(player, ClanMessages.ERR_LEADERS_BANK_WITHDRAW);
             return;
         }
 
         if (ClanHandler.getClanByPlayer(player.getUniqueId()) != clan) {
-            sendError(player, "&cVocê não pertence mais a este clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN_ANYMORE);
             return;
         }
 
@@ -160,7 +166,7 @@ public class BankSubCommand extends SubCommand {
         }
         if (!withdrawn) {
             endBankTransaction(player.getUniqueId());
-            sendError(player, "&cO clã não possui saldo suficiente.");
+            sendError(player, ClanMessages.ERR_CLAN_BANK_INSUFFICIENT);
             return;
         }
 
@@ -171,15 +177,18 @@ public class BankSubCommand extends SubCommand {
                     clan.deposit(value);
                 }
                 ClanHandler.saveClanImmediately(clan);
-                sendError(player, "&cErro ao depositar em sua conta.");
+                sendError(player, ClanMessages.ERR_BANK_DEPOSIT_FAILED);
                 return;
             }
 
             ClanHandler.saveClanImmediately(clan);
             ClanSecurity.recordBankAction(player.getUniqueId());
 
-            ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7sacou &c$" + value + " &7do banco do clã.");
-            FeedbackAPI.display(player, "&aVocê sacou &f$" + value + " &ado banco do clã. &7Saldo atual: &a$" + clan.getBalance() + ".");
+            ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_WITHDRAW,
+                    "player", player.getName(), "amount", ClanMessages.money(value)));
+            ClanCommand.sendSuccess(player, ClanMessages.format(ClanMessages.OK_WITHDRAW,
+                    "amount", ClanMessages.money(value),
+                    "balance", ClanMessages.moneyGreen(clan.getBalance())));
             AnarchyClans.l.info("[CLÃS] " + player.getName() + " sacou $" + value + " do clã " + clan.getName());
             } finally {
                 endBankTransaction(player.getUniqueId());

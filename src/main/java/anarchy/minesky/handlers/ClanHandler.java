@@ -4,6 +4,7 @@ import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.data.MemberData;
 import anarchy.minesky.enums.ClanRoles;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.BulkWriteOptions;
@@ -305,8 +306,12 @@ public class ClanHandler {
     }
 
     public static String getOnlineMembers(Clan clan) {
+        return getOnlineMembers(clan, null);
+    }
+
+    public static String getOnlineMembers(Clan clan, Player viewer) {
         long online = clan.getMembers().keySet().stream()
-                .filter(uuid -> Bukkit.getPlayer(uuid) != null)
+                .filter(uuid -> anarchy.minesky.hooks.AnarchyVanishHook.isVisibleOnlineMember(viewer, uuid))
                 .count();
         return online + "/" + clan.getMembers().size();
     }
@@ -379,8 +384,8 @@ public class ClanHandler {
         clan.addAlly(ally.getId());
         ally.addAlly(clan.getId());
 
-        broadcastClanMessage(clan, "&aSeu clã selou uma aliança com &f" + ally.getName() + "&a.");
-        broadcastClanMessage(ally, "&aO clã &f" + clan.getName() + " &aselou uma aliança com seu clã.");
+        broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_ALLY_SEALED_SELF, "clan", ally.getName()));
+        broadcastClanMessage(ally, ClanMessages.broadcast(ClanMessages.BC_ALLY_SEALED_OTHER, "clan", clan.getName()));
 
         saveClan(clan);
         saveClan(ally);
@@ -391,8 +396,8 @@ public class ClanHandler {
         clan.removeAlly(ally);
         ally.removeAlly(clan);
 
-        broadcastClanMessage(ally, "&cA aliança com &f" + clan.getName() + " &cfoi rompida.");
-        broadcastClanMessage(clan, "&f" + player.getName() + " &crompeu a aliança com &f" + ally.getName() + "&c.");
+        broadcastClanMessage(ally, ClanMessages.broadcast(ClanMessages.BC_ALLY_BROKEN_TARGET, "clan", clan.getName()));
+        broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_ALLY_BROKEN_OWN, "player", player.getName(), "clan", ally.getName()));
 
         saveClan(clan);
         saveClan(ally);
@@ -409,8 +414,8 @@ public class ClanHandler {
         clan.addRival(rival.getId());
         rival.addRival(clan.getId());
 
-        broadcastClanMessage(rival, "&cO clã &f" + clan.getName() + " &cdeclarou rivalidade contra seu clã.");
-        broadcastClanMessage(clan, "&f" + player.getName() + " &cdeclarou rivalidade com o clã &f" + rival.getName() + "&c.");
+        broadcastClanMessage(rival, ClanMessages.broadcast(ClanMessages.BC_RIVAL_DECLARED_TARGET, "clan", clan.getName()));
+        broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_RIVAL_DECLARED_OWN, "player", player.getName(), "clan", rival.getName()));
 
         saveClan(clan);
         saveClan(rival);
@@ -421,8 +426,8 @@ public class ClanHandler {
         clan.removeRival(rival);
         rival.removeRival(clan);
 
-        broadcastClanMessage(clan, "&aO clã &f" + rival.getName() + " &aremoveu a rivalidade com seu clã.");
-        broadcastClanMessage(rival, "&f" + player.getName() + " &aremoveu a rivalidade com o clã &f" + clan.getName() + "&a.");
+        broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_PEACE_OWN, "clan", rival.getName()));
+        broadcastClanMessage(rival, ClanMessages.broadcast(ClanMessages.BC_PEACE_OTHER, "player", player.getName(), "clan", clan.getName()));
 
         saveClan(clan);
         saveClan(rival);
@@ -493,7 +498,7 @@ public class ClanHandler {
 
         if (kills >= 40 && currentRole != ClanRoles.MEMBER) {
             setRole(player, clan, ClanRoles.MEMBER);
-            broadcastClanMessage(clan, "&f" + player.getName() + " &7atingiu 40 abates e foi promovido a &aMembro&7.");
+            broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_AUTO_PROMOTE, "player", player.getName()));
         }
     }
 
@@ -554,7 +559,7 @@ public class ClanHandler {
     }
 
     public static void broadcastClanMessage(Clan clan, String message) {
-        String formatted = Utils.c("&8* " + message);
+        String formatted = Utils.c(message);
 
         for (UUID uuid : clan.getMembers().keySet()) {
             Player p = Bukkit.getPlayer(uuid);
@@ -587,14 +592,22 @@ public class ClanHandler {
         String role = clan.getRole(player.getUniqueId()).getLabel();
         String tag = clan.getTag();
 
+        String cleanTag = ClanMessages.tag(tag);
         String formattedMessage;
         if (allies) {
-            formattedMessage = Utils.c("&b[Aliança] &8[&b" + tag + "&8] &8[&7" + role + "&8] &f" + name + "&7: &f") + message;
+            formattedMessage = Utils.c(ClanMessages.format(
+                    ClanMessages.CHAT_ALLY,
+                    "tag", cleanTag, "role", role, "player", name)) + message;
         } else {
-            formattedMessage = Utils.c("&a[Clã] &8[&7" + role + "&8] &f" + name + "&7: &f") + message;
+            formattedMessage = Utils.c(ClanMessages.format(
+                    ClanMessages.CHAT_CLAN,
+                    "role", role, "player", name)) + message;
         }
 
-        String spyMessage = Utils.c("&7[SPY] " + (allies ? "&b[Aliança] &8[" + tag + "]" : "&a[Clã] &8[" + tag + "]") + " &7" + name + "&8: &f") + message;
+        String channel = allies ? "&7[Aliança] " + cleanTag : "&a[Clã] " + cleanTag;
+        String spyMessage = Utils.c(ClanMessages.format(
+                ClanMessages.CHAT_SPY,
+                "channel", channel, "player", name)) + message;
         String consoleLog = "[SPY] " + (allies ? "[ALIANÇA]" : "[CLÃ]") + " [" + Utils.getTag(tag) + "] " + name + ": " + message;
 
         for (UUID uuid : recipients) {

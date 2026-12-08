@@ -10,6 +10,7 @@ mongodb:
 clan:
   price: 1500 # preço fixo para criar o clã
   tag-limit: 4 # limite de caracteres na tag do clã
+  name-limit: 24 # limite de caracteres no nome do clã (-1 = ilimitado)
 
   invite:
     price: 50 # preço fixo para convidar alguém ao clã

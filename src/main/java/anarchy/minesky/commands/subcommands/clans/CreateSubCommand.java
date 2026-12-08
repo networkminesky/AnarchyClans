@@ -1,9 +1,9 @@
 package anarchy.minesky.commands.subcommands.clans;
 
-import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.dialogs.ClanCreateDialog;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -40,7 +40,7 @@ public class CreateSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (ClanHandler.hasClan(player)) {
-            sendError(player, "&cVocê já pertence a um clã.");
+            sendError(player, ClanMessages.ERR_ALREADY_IN_CLAN);
             return;
         }
 

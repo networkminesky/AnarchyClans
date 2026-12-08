@@ -155,7 +155,7 @@ public class ClansPlaceholder extends PlaceholderExpansion implements Relational
         return switch (param) {
             case "tag" -> (showTag && clan.getTag() != null) ? clan.getTag() : "";
             case "label" -> showTag ? Utils.getClanTagWithRole(target.getUniqueId()) : "";
-            case "scoreboard" -> showTag ? Utils.c("&c🏹 &f") + Utils.getClanTagWithRole(target.getUniqueId()) : "";
+            case "scoreboard" -> showTag ? Utils.c("&7") + Utils.getClanTagWithRole(target.getUniqueId()) : "";
 
             case "tab" -> (showTag && clan.getTag() != null)
                     ? (isMoneyEnabled(viewer) ? Utils.c(" &#35F600• &f") : "") + clan.getTag()

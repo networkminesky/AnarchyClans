@@ -1,33 +1,52 @@
 package anarchy.minesky.dialogs;
 
+import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.core.api.dialogapi.DialogButton;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
-import anarchy.minesky.data.MemberData;
+import anarchy.minesky.database.PlayerDataManager;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.hooks.AnarchyVanishHook;
+import anarchy.minesky.utils.ClanStatsManager;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
 
 import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class PlayerListDialog {
-    private static final int PLAYERS_PER_PAGE = 5;
+    private static final int PLAYERS_PER_PAGE = 8;
+
+    private PlayerListDialog() {
+    }
 
     public static void open(Player player) {
         open(player, 1);
     }
 
-    public static void open(Player player, int page) {
-        List<PlayerEntry> entries = buildPlayerRanking();
+    public static int countRankedPlayers(Player viewer) {
+        return buildPlayerRanking(viewer, AnarchyClans.getInstance().getPlayerData().getRegistrySnapshot()).size();
+    }
 
+    public static void open(Player player, int page) {
+        PlayerDataManager playerData = AnarchyClans.getInstance().getPlayerData();
+        playerData.loadRegistrySnapshot(() -> {
+            List<PlayerEntry> entries = buildPlayerRanking(player, playerData.getRegistrySnapshot());
+            runOnPlayer(player, () -> renderPage(player, page, entries));
+        });
+    }
+
+    private static void renderPage(Player player, int page, List<PlayerEntry> entries) {
         if (entries.isEmpty()) {
             MineSkyDialog.Builder empty = MineSkyDialog.builder()
-                    .title(sc(TEXT, "Jogadores"));
-            dialogBody(empty, sc(MUTED, "Nenhum jogador registrado no momento."));
+                    .title(TITLE_SUB + "Jogadores")
+                    .multiActionColumns(1);
+            dialogBody(empty, MUTED + "Nenhum jogador registrado no momento.");
             exitBack(empty, ClanDialog::open);
             empty.show(player);
             return;
@@ -40,38 +59,35 @@ public class PlayerListDialog {
         int start = (currentPage - 1) * PLAYERS_PER_PAGE;
         int end = Math.min(start + PLAYERS_PER_PAGE, totalPlayers);
 
-        String body = sc(MUTED, "Ranking")
-                + c(DIVIDER, " • ")
-                + c(TEXT, String.valueOf(totalPlayers) + " ")
-                + sc(MUTED, "jogadores")
-                + "\n"
-                + sc(MUTED, "Passe o mouse para ver detalhes");
+        String body = TEXT + "Ranking por KDR: " + POSITIVE + totalPlayers + pipe() + MUTED + "Passe o mouse para detalhes";
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
                 .title(pageTitle("Jogadores", currentPage, totalPages))
-                .multiActionColumns(2);
+                .multiActionColumns(1);
         dialogBody(dialog, body);
 
         for (int i = start; i < end; i++) {
             PlayerEntry pe = entries.get(i);
             int rank = i + 1;
 
-            String label = c(ACCENT, "#" + rank + " ")
-                    + c(TEXT, pe.name);
+            String label = MUTED + "#" + rank + " " + TEXT + pe.name;
             if (pe.clan != null) {
                 label += " " + tagBracket(pe.clan.getTag());
             }
+            label += " " + DIVIDER + "• " + MUTED + "KDR: " + TEXT + pe.kdrFormatted;
 
             String clanLine = pe.clan != null
-                    ? c(TEXT, pe.clan.getName() + " ") + tagBracket(pe.clan.getTag())
-                    : c(DANGER, "Sem Clã");
+                    ? TEXT + pe.clan.getName() + " " + tagBracket(pe.clan.getTag())
+                    : MUTED + "Sem clã";
             String role = pe.role != null ? ClanRoles.getLabelRole(pe.role) : "Nenhum";
-
-            String tooltip = c(TEXT, pe.name)
-                    + "\n" + sc(MUTED, "Clã: ") + clanLine
-                    + "\n" + sc(MUTED, "Cargo: ") + c(TEXT, role)
-                    + "\n" + sc(MUTED, "Kills: ") + c(POSITIVE, String.valueOf(pe.kills))
-                    + "\n" + sc(ACCENT, "Clique para ver o perfil");
+            String status = pe.isOnline ? POSITIVE + "Online" : MUTED + "Offline";
+            String tooltip = TEXT + pe.name + "\n"
+                    + TEXT + "Status: " + status + "\n"
+                    + TEXT + "Clã: " + clanLine + "\n"
+                    + TEXT + "Cargo: " + MUTED + role + "\n"
+                    + TEXT + "KDR: " + POSITIVE + pe.kdrFormatted + pipe()
+                    + TEXT + "Kills: " + POSITIVE + pe.kills + pipe()
+                    + TEXT + "Mortes: " + MUTED + pe.deaths;
 
             dialog.button(DialogButton.builder()
                     .label(label)
@@ -94,59 +110,58 @@ public class PlayerListDialog {
 
     public static void openPlayerProfile(Player viewer, PlayerEntry target, int returnPage) {
         String clanLine = target.clan != null
-                ? c(TEXT, target.clan.getName() + " ") + tagBracket(target.clan.getTag())
-                : c(DANGER, "Sem Clã");
+                ? TEXT + target.clan.getName() + " " + tagBracket(target.clan.getTag())
+                : MUTED + "Sem clã";
         String role = target.role != null ? ClanRoles.getLabelRole(target.role) : "Nenhum";
-        String status = target.isOnline ? c(POSITIVE, "Online") : c(DANGER, "Offline");
+        String status = target.isOnline ? POSITIVE + "Online" : MUTED + "Offline";
 
-        String line1 = c(TEXT, target.name) + c(DIVIDER, " • ") + status;
-        String line2 = sc(MUTED, "Clã: ") + clanLine;
-        String line3 = sc(MUTED, "Cargo: ") + c(TEXT, role)
-                + c(DIVIDER, "  •  ")
-                + sc(MUTED, "Kills: ") + c(POSITIVE, String.valueOf(target.kills));
-        String body = line1 + "\n" + line2 + "\n" + line3;
+        String body = TEXT + target.name + pipe() + status + "\n"
+                + TEXT + "Clã: " + clanLine + "\n"
+                + TEXT + "Cargo: " + MUTED + role + "\n"
+                + TEXT + "KDR: " + POSITIVE + target.kdrFormatted + pipe()
+                + TEXT + "Kills: " + POSITIVE + target.kills + pipe()
+                + TEXT + "Mortes: " + MUTED + target.deaths;
 
         MineSkyDialog.Builder profile = MineSkyDialog.builder()
-                .title(sc(TEXT, "Perfil") + c(MUTED, " · ") + c(TEXT, target.name));
+                .title(TITLE_SUB + target.name)
+                .multiActionColumns(1);
         dialogBody(profile, body);
         exitBack(profile, p -> open(p, returnPage));
         profile.show(viewer);
     }
 
-    private static List<PlayerEntry> buildPlayerRanking() {
-        Map<UUID, PlayerEntry> map = new HashMap<>();
+    private static List<PlayerEntry> buildPlayerRanking(Player viewer, List<PlayerDataManager.PlayerProfile> profiles) {
+        List<PlayerEntry> list = new ArrayList<>();
 
-        for (Clan clan : ClanHandler.getClans().values()) {
-            for (Map.Entry<UUID, MemberData> entry : clan.getMembers().entrySet()) {
-                UUID uuid = entry.getKey();
-                MemberData data = entry.getValue();
-                OfflinePlayer op = Bukkit.getOfflinePlayer(uuid);
-                String name = op.getName() != null ? op.getName() : "Desconhecido";
-
-                map.put(uuid, new PlayerEntry(uuid, name, clan, data.getRole(), data.getKills(), op.isOnline()));
+        for (PlayerDataManager.PlayerProfile profile : profiles) {
+            UUID uuid = profile.uuid();
+            if (!AnarchyVanishHook.isVisibleTo(viewer, uuid)) {
+                continue;
             }
+
+            Clan clan = ClanHandler.getClanByPlayer(uuid);
+            ClanRoles role = clan != null ? clan.getRole(uuid) : null;
+            String name = resolveDisplayName(uuid, profile.nickname());
+            boolean online = Bukkit.getPlayer(uuid) != null;
+            double kdr = ClanStatsManager.calculateKdr(profile.kills(), profile.deaths());
+            String kdrFormatted = PlayerDataManager.formatKdr(profile.kills(), profile.deaths());
+
+            list.add(new PlayerEntry(uuid, name, clan, role, profile.kills(), profile.deaths(), kdr, kdrFormatted, online));
         }
 
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (!map.containsKey(online.getUniqueId())) {
-                map.put(online.getUniqueId(), new PlayerEntry(
-                        online.getUniqueId(),
-                        online.getName(),
-                        null,
-                        null,
-                        0,
-                        true
-                ));
-            }
-        }
-
-        List<PlayerEntry> list = new ArrayList<>(map.values());
         list.sort(Comparator
-                .comparingInt(PlayerEntry::getKills).reversed()
-                .thenComparing(PlayerEntry::isOnline).reversed()
-        );
+                .comparingDouble(PlayerEntry::getKdr).reversed()
+                .thenComparingInt(PlayerEntry::getKills).reversed()
+                .thenComparing(e -> e.name, String.CASE_INSENSITIVE_ORDER));
 
         return list;
+    }
+
+    private static String resolveDisplayName(UUID uuid, String nickname) {
+        if (nickname != null && !nickname.isEmpty() && !"Desconhecido".equals(nickname)) {
+            return nickname;
+        }
+        return AnarchyClans.getInstance().getPlayerData().getNicknameSync(uuid);
     }
 
     public static class PlayerEntry {
@@ -155,15 +170,26 @@ public class PlayerListDialog {
         private final Clan clan;
         private final ClanRoles role;
         private final int kills;
+        private final int deaths;
+        private final double kdr;
+        private final String kdrFormatted;
         private final boolean isOnline;
 
-        public PlayerEntry(UUID uuid, String name, Clan clan, ClanRoles role, int kills, boolean isOnline) {
+        public PlayerEntry(UUID uuid, String name, Clan clan, ClanRoles role,
+                           int kills, int deaths, double kdr, String kdrFormatted, boolean isOnline) {
             this.uuid = uuid;
             this.name = name;
             this.clan = clan;
             this.role = role;
             this.kills = kills;
+            this.deaths = deaths;
+            this.kdr = kdr;
+            this.kdrFormatted = kdrFormatted;
             this.isOnline = isOnline;
+        }
+
+        public double getKdr() {
+            return kdr;
         }
 
         public int getKills() {

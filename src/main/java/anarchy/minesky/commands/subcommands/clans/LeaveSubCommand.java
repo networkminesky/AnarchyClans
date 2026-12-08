@@ -3,22 +3,17 @@ package anarchy.minesky.commands.subcommands.clans;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
-
-import static anarchy.minesky.dialogs.ClanDialogTheme.*;
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
-import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
-import anarchy.minesky.utils.Utils;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Sound;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 
 import static anarchy.minesky.commands.ClanCommand.sendError;
+import static anarchy.minesky.commands.ClanCommand.sendSuccess;
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class LeaveSubCommand extends SubCommand {
 
@@ -52,12 +47,12 @@ public class LeaveSubCommand extends SubCommand {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
 
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         if (clan.getRole(player.getUniqueId()) == ClanRoles.LEADER) {
-            sendError(player, "&cVocê é o líder. Transfira a liderança ou use /clan desbandar.");
+            sendError(player, ClanMessages.ERR_LEAVE_AS_LEADER);
             return;
         }
 
@@ -65,55 +60,31 @@ public class LeaveSubCommand extends SubCommand {
     }
 
     private void openConfirmDialog(Player player, Clan clan) {
-//        var warHandler = AnarchyClans.getInstance().getWarHandler();
-//        boolean inWar = warHandler != null && warHandler.isClanInActiveWar(clan.getId());
-
-        String body = sc(MUTED, "Sair de ")
-                + c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag())
-                + "\n" + sc(MUTED, "Você perderá cargo e benefícios do clã.");
+        String body = MUTED + "Sair de " + TEXT + clan.getName() + " " + tagBracket(clan.getTag()) + "\n"
+                + MUTED + "Você perderá cargo e benefícios do clã.";
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title(sc(DANGER, "Abandonar Clã"));
+                .title(TITLE_SUB + "Sair do clã")
+                .multiActionColumns(1);
         dialogBody(dialog, body);
         dialog.button(confirmDanger("Confirmar", p -> handleLeave(p, clan)));
-        dialog.cancelButton(sc(MUTED, "Cancelar"), p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f));
+        dialog.cancelButton(MUTED + "Cancelar", p -> {});
+        exitBack(dialog, p -> {});
         dialog.show(player);
     }
 
     private void handleLeave(Player player, Clan clan) {
         if (!clan.getMembers().containsKey(player.getUniqueId())) {
-            sendError(player, "&cVocê não faz mais parte deste clã.");
+            sendError(player, ClanMessages.ERR_LEAVE_NOT_MEMBER);
             return;
         }
 
         String clanName = clan.getName();
-        String clanTag = clan.getTag();
 
-        ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &csaiu do clã.");
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_LEFT, "player", player.getName()));
         ClanHandler.removeMember(player, clan);
 
         AnarchyClans.l.info("[CLÃS] " + player.getName() + " saiu do clã " + clanName);
-        FeedbackAPI.display(player, "&aVocê saiu do clã.");
-
-//        if (inWar) {
-//            var traitorHandler = AnarchyClans.getInstance().getTraitorHandler();
-//            if (traitorHandler != null) {
-//                traitorHandler.addTraitor(player.getUniqueId(), clanName);
-//            }
-//
-//            Location loc = player.getLocation();
-//            if (loc.getWorld() != null) {
-//                loc.getWorld().strikeLightningEffect(loc);
-//            }
-//
-//            // Notificação global no estilo Vanilla
-//            Bukkit.broadcastMessage(Utils.c("&c[Traidor] &f" + player.getName() + " &7desertou o clã &f" + clanName + " &8[" + clanTag + "&8] &7em combate e tornou-se um &cTraidor Global&7!"));
-//
-//            for (Player p : Bukkit.getOnlinePlayers()) {
-//                p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_AMBIENT, 0.8f, 1.0f);
-//            }
-//
-//            FeedbackAPI.display(player, "&cVocê desertou em guerra e virou um Traidor Global!", FeedbackPriority.HIGH);
-//        }
+        sendSuccess(player, ClanMessages.OK_LEFT_CLAN);
     }
 }

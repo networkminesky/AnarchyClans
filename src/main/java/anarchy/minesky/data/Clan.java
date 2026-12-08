@@ -2,7 +2,7 @@ package anarchy.minesky.data;
 
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
-import anarchy.minesky.utils.Utils;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
@@ -129,7 +129,7 @@ public class Clan {
             this.xp -= xpRequiredForNextLevel();
             this.level++;
             ClanHandler.broadcastClanMessage(this,
-                    Utils.c("&b\uD83D\uDC09 &3Nível &b&l" + level + "&3 conquistado&b!"));
+                    ClanMessages.broadcast(ClanMessages.LEVEL_UP, "level", String.valueOf(level)));
         }
 
         if (level >= MAX_LEVEL) {
@@ -142,7 +142,7 @@ public class Clan {
             this.level--;
             this.xp += xpRequiredForNextLevel();
             ClanHandler.broadcastClanMessage(this,
-                    Utils.c("&c\uD83D\uDC09 &4O clã perdeu XP demais e caiu para o Nível &c&l" + level + "&4!"));
+                    ClanMessages.broadcast(ClanMessages.LEVEL_DOWN, "level", String.valueOf(level)));
         }
 
         if (this.level == 0 && this.xp < 0) {

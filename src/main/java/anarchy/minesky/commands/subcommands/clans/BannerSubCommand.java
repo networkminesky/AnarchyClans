@@ -2,17 +2,17 @@ package anarchy.minesky.commands.subcommands.clans;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
-import org.bukkit.Sound;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
 
 import static anarchy.minesky.commands.ClanCommand.sendError;
+import static anarchy.minesky.commands.ClanCommand.sendSuccess;
 
 public class BannerSubCommand extends SubCommand {
 
@@ -45,18 +45,18 @@ public class BannerSubCommand extends SubCommand {
     public void perform(Player player, String[] args) {
         ItemStack item = player.getInventory().getItemInMainHand();
         if (item == null || !item.getType().name().endsWith("_BANNER")) {
-            sendError(player, "&cSegure um estandarte na mão principal.");
+            sendError(player, ClanMessages.ERR_HOLD_BANNER);
             return;
         }
 
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         if (!ClanRoles.isLeaders(clan.getRole(player.getUniqueId()))) {
-            sendError(player, "&cApenas líderes podem alterar o estandarte do clã.");
+            sendError(player, ClanMessages.ERR_LEADERS_BANNER);
             return;
         }
 
@@ -66,8 +66,7 @@ public class BannerSubCommand extends SubCommand {
         ClanHandler.setBanner(bannerItem, clan);
         AnarchyClans.l.info("[CLÃS] " + player.getName() + " alterou o estandarte do clã " + clan.getName());
 
-        ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &7atualizou o estandarte do clã.");
-        FeedbackAPI.display(player, "&aEstandarte do clã atualizado com sucesso!");
-        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_BANNER, "player", player.getName()));
+        sendSuccess(player, ClanMessages.OK_BANNER);
     }
 }

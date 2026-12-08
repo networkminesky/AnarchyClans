@@ -3,12 +3,13 @@ package anarchy.minesky.commands.subcommands.clans;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.handlers.requests.ClanRequestHandler;
 import anarchy.minesky.handlers.requests.ClanRequestType;
-import org.bukkit.Sound;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -58,13 +59,13 @@ public class RejectSubCommand extends SubCommand {
         boolean hasRivalRequest = ownClan != null && rivalHandler.hasRequest(ownClan);
 
         if (!hasInvite && !hasAllyRequest && !hasRivalRequest) {
-            sendError(player, "&cVocê não tem pedidos pendentes para rejeitar.");
+            sendError(player, ClanMessages.ERR_NO_PENDING_REJECT);
             return;
         }
 
         if (hasAllyRequest) {
             if (!ClanRoles.isLeaders(ownClan.getRole(playerId))) {
-                sendError(player, "&cApenas líderes podem rejeitar pedidos de aliança.");
+                sendError(player, ClanMessages.ERR_LEADERS_REJECT_ALLY);
                 return;
             }
 
@@ -72,21 +73,22 @@ public class RejectSubCommand extends SubCommand {
             allyHandler.removeRequest(ownClan);
 
             if (allyClan != null) {
-                ClanHandler.broadcastClanMessage(allyClan, "&cO pedido de aliança enviado para &f" + ownClan.getName() + " &cfoi rejeitado.");
-                ClanHandler.broadcastClanMessage(ownClan, "&f" + player.getName() + " &crejeitou o pedido de aliança do clã &f" + allyClan.getName() + "&c.");
-                FeedbackAPI.display(player, "&cVocê rejeitou a aliança com &f" + allyClan.getName() + "&c.");
+                ClanHandler.broadcastClanMessage(allyClan, ClanMessages.broadcast(ClanMessages.BC_ALLY_REJECTED_TARGET, "clan", ownClan.getName()));
+                ClanHandler.broadcastClanMessage(ownClan, ClanMessages.broadcast(ClanMessages.BC_ALLY_REJECTED_OWN,
+                        "player", player.getName(), "clan", allyClan.getName()));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.OK_REJECT_ALLY, "clan", allyClan.getName()));
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " recusou o pedido de aliança de " + allyClan.getName());
             } else {
-                FeedbackAPI.display(player, "&cPedido de aliança descartado.");
+                FeedbackAPI.display(player, ClanMessages.OK_REJECT_ALLY_DISCARD);
             }
 
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
+            UiSoundsAPI.error(player);
             return;
         }
 
         if (hasRivalRequest) {
             if (!ClanRoles.isLeaders(ownClan.getRole(playerId))) {
-                sendError(player, "&cApenas líderes podem rejeitar pedidos de paz.");
+                sendError(player, ClanMessages.ERR_LEADERS_REJECT_PEACE);
                 return;
             }
 
@@ -94,15 +96,16 @@ public class RejectSubCommand extends SubCommand {
             rivalHandler.removeRequest(ownClan);
 
             if (rivalClan != null) {
-                ClanHandler.broadcastClanMessage(rivalClan, "&cO pedido de paz enviado para &f" + ownClan.getName() + " &cfoi rejeitado.");
-                ClanHandler.broadcastClanMessage(ownClan, "&f" + player.getName() + " &crejeitou o pedido de paz do clã &f" + rivalClan.getName() + "&c.");
-                FeedbackAPI.display(player, "&cVocê rejeitou o pedido de paz com &f" + rivalClan.getName() + "&c.");
+                ClanHandler.broadcastClanMessage(rivalClan, ClanMessages.broadcast(ClanMessages.BC_PEACE_REJECTED_TARGET, "clan", ownClan.getName()));
+                ClanHandler.broadcastClanMessage(ownClan, ClanMessages.broadcast(ClanMessages.BC_PEACE_REJECTED_OWN,
+                        "player", player.getName(), "clan", rivalClan.getName()));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.OK_REJECT_PEACE, "clan", rivalClan.getName()));
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " recusou o pedido de paz de " + rivalClan.getName());
             } else {
-                FeedbackAPI.display(player, "&cPedido de paz descartado.");
+                FeedbackAPI.display(player, ClanMessages.OK_REJECT_PEACE_DISCARD);
             }
 
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
+            UiSoundsAPI.error(player);
             return;
         }
 
@@ -111,14 +114,14 @@ public class RejectSubCommand extends SubCommand {
             plugin.getInviteHandler().removeInvite(playerId);
 
             if (clan != null) {
-                ClanHandler.broadcastClanMessage(clan, "&f" + player.getName() + " &crejeitou o convite do clã.");
-                FeedbackAPI.display(player, "&cVocê rejeitou o convite do clã &f" + clan.getName() + "&c.");
+                ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_INVITE_REJECTED, "player", player.getName()));
+                FeedbackAPI.display(player, ClanMessages.format(ClanMessages.OK_REJECT_INVITE, "clan", clan.getName()));
                 AnarchyClans.l.info("[CLÃS] " + player.getName() + " recusou o convite do clã " + clan.getName());
             } else {
-                FeedbackAPI.display(player, "&cConvite de clã descartado.");
+                FeedbackAPI.display(player, ClanMessages.OK_REJECT_INVITE_DISCARD);
             }
 
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
+            UiSoundsAPI.error(player);
         }
     }
 }

@@ -6,6 +6,7 @@ import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -45,13 +46,13 @@ public class DemoteAdminSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 2) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
         if (!target.hasPlayedBefore() && !target.isOnline()) {
-            sendError(player, "&cJogador '" + args[1] + "' não encontrado.");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_PLAYER_NOT_FOUND, "player", args[1]));
             return;
         }
 
@@ -59,19 +60,19 @@ public class DemoteAdminSubCommand extends SubCommand {
         Clan clan = ClanHandler.getClanByPlayer(targetUUID);
 
         if (clan == null) {
-            sendError(player, "&cEste jogador não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         ClanRoles targetRole = clan.getRole(targetUUID);
 
         if (targetRole == ClanRoles.LEADER) {
-            sendError(player, "&cVocê não pode rebaixar o líder supremo do clã.");
+            sendError(player, ClanMessages.ERR_CANNOT_DEMOTE_LEADER);
             return;
         }
 
         if (targetRole == ClanRoles.RECRUIT) {
-            sendError(player, "&cEste jogador já está no cargo mais baixo (Recruta).");
+            sendError(player, ClanMessages.ERR_ROLE_LOWEST);
             return;
         }
 
@@ -85,13 +86,15 @@ public class DemoteAdminSubCommand extends SubCommand {
 
         AnarchyClans.l.info("[ADMIN] " + player.getName() + " rebaixou " + targetName + " para " + roleLabel + " no clã " + clan.getName());
 
-        ClanHandler.broadcastClanMessage(clan, "&c" + targetName + " foi rebaixado para " + roleLabel + ".");
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_ADMIN_DEMOTE,
+                "player", targetName, "role", roleLabel));
 
-        FeedbackAPI.display(player, "&aVocê rebaixou &f" + targetName + " &apara &f" + roleLabel + "&a.");
+        FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_DEMOTE,
+                "player", targetName, "role", roleLabel));
 
         Player targetOnline = target.getPlayer();
         if (targetOnline != null && targetOnline.isOnline()) {
-            FeedbackAPI.display(targetOnline, "&cVocê foi rebaixado para &f" + roleLabel + "&c.");
+            FeedbackAPI.display(targetOnline, ClanMessages.format(ClanMessages.OK_DEMOTED_YOU, "role", roleLabel));
         }
     }
 }

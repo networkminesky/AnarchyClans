@@ -2,6 +2,7 @@ package anarchy.minesky.commands.subcommands.clans.admin;
 
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.entity.Player;
 
@@ -35,9 +36,9 @@ public class isconnectedSubCommand extends SubCommand {
 
     @Override
     public void perform(Player player, String[] args) {
-        String mongo = (AnarchyClans.getInstance().mm.isConnected() ? Utils.c("&aConectado e operando!") : Utils.c("Não conectado."));
+        String mongo = AnarchyClans.getInstance().mm.isConnected()
+                ? Utils.c(ClanMessages.ADMIN_MONGO_OK)
+                : Utils.c(ClanMessages.ADMIN_MONGO_FAIL);
         player.sendMessage(mongo);
-        //player.sendMessage("" + FindOneCallback.class.getProtectionDomain().getCodeSource().getLocation());
-        //player.sendMessage("" + PlayerDatabase.class.getProtectionDomain().getCodeSource().getLocation());
     }
 }

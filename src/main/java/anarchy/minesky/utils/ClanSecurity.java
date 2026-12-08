@@ -1,5 +1,7 @@
 package anarchy.minesky.utils;
 
+import anarchy.minesky.config.Config;
+
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,7 +13,6 @@ import java.util.regex.Pattern;
 public final class ClanSecurity {
 
     public static final int MAX_CHAT_LENGTH = 256;
-    public static final int MAX_CLAN_NAME_LENGTH = 24;
     public static final int MIN_CLAN_NAME_LENGTH = 2;
     public static final int MAX_DESCRIPTION_LENGTH = 120;
     public static final int MAX_BANK_AMOUNT = 100_000_000;
@@ -90,8 +91,8 @@ public final class ClanSecurity {
         name = CONTROL_CHARS.matcher(name).replaceAll("");
         name = MINIMESSAGE_TAG.matcher(name).replaceAll("");
         name = name.replaceAll("\\s+", " ");
-        if (name.length() > MAX_CLAN_NAME_LENGTH) {
-            name = name.substring(0, MAX_CLAN_NAME_LENGTH);
+        if (Config.NameLimit > 0 && name.length() > Config.NameLimit) {
+            name = name.substring(0, Config.NameLimit);
         }
         return name;
     }

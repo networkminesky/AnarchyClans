@@ -12,11 +12,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
+import java.text.DecimalFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public class PlayerDataManager {
@@ -40,6 +44,12 @@ public class PlayerDataManager {
 
     private ScheduledTask weeklyResetTask;
     private final ConcurrentHashMap<UUID, CachedStats> statsCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, String> nicknameCache = new ConcurrentHashMap<>();
+    private final AtomicReference<List<PlayerProfile>> registrySnapshot = new AtomicReference<>(List.of());
+    private static final DecimalFormat KDR_FORMAT = new DecimalFormat("0.00");
+
+    public record PlayerProfile(UUID uuid, String nickname, int kills, int deaths) {
+    }
 
     private static final class CachedStats {
         volatile int kills;
@@ -54,8 +64,87 @@ public class PlayerDataManager {
 
     public void start(AnarchyClans plugin) {
         executor.execute(this::resetStaleWeeklyPeriods);
+        refreshRegistrySnapshot();
         scheduleWeeklyReset(plugin);
         leaderboardCache.start(plugin);
+    }
+
+    public List<PlayerProfile> getRegistrySnapshot() {
+        return registrySnapshot.get();
+    }
+
+    public void refreshRegistrySnapshot() {
+        if (players == null) {
+            registrySnapshot.set(List.of());
+            return;
+        }
+        executor.execute(this::rebuildRegistrySnapshot);
+    }
+
+    public void loadRegistrySnapshot(Runnable onComplete) {
+        if (players == null) {
+            registrySnapshot.set(List.of());
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            return;
+        }
+        executor.execute(() -> {
+            rebuildRegistrySnapshot();
+            if (onComplete != null) {
+                onComplete.run();
+            }
+        });
+    }
+
+    private void rebuildRegistrySnapshot() {
+        if (players == null) {
+            registrySnapshot.set(List.of());
+            return;
+        }
+        List<PlayerProfile> list = new ArrayList<>();
+        for (Document doc : players.find()) {
+            String id = doc.getString("_id");
+            if (id == null) {
+                continue;
+            }
+            UUID uuid;
+            try {
+                uuid = UUID.fromString(id);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            int kills = readNumber(doc.get(FIELD_KILLS));
+            int deaths = readNumber(doc.get(FIELD_DEATHS));
+            String nick = resolveNickname(doc);
+            nicknameCache.put(uuid, nick);
+            putCache(id, kills, deaths, readNumber(doc.get(FIELD_BLOCKS)));
+            list.add(new PlayerProfile(uuid, nick, kills, deaths));
+        }
+        registrySnapshot.set(List.copyOf(list));
+    }
+
+    public String getNicknameSync(UUID uuid) {
+        if (uuid == null) {
+            return "Desconhecido";
+        }
+        String cached = nicknameCache.get(uuid);
+        if (cached != null && !cached.isEmpty()) {
+            return cached;
+        }
+        var online = org.bukkit.Bukkit.getPlayer(uuid);
+        if (online != null && online.getName() != null) {
+            return online.getName();
+        }
+        var offline = org.bukkit.Bukkit.getOfflinePlayer(uuid);
+        if (offline.getName() != null && !offline.getName().isEmpty()) {
+            return offline.getName();
+        }
+        return uuid.toString().substring(0, 8);
+    }
+
+    public static String formatKdr(int kills, int deaths) {
+        return KDR_FORMAT.format(anarchy.minesky.utils.ClanStatsManager.calculateKdr(kills, deaths));
     }
 
     public PlayerStatsLeaderboardCache getLeaderboardCache() {
@@ -190,6 +279,7 @@ public class PlayerDataManager {
 
         if (existing == null) {
             players.insertOne(newDocument(id, nickname, nickname, 0, 0, 0));
+            nicknameCache.put(uuid, nickname);
             return;
         }
 
@@ -209,6 +299,7 @@ public class PlayerDataManager {
             int deaths = FIELD_DEATHS.equals(field) ? 1 : 0;
             int blocks = FIELD_BLOCKS.equals(field) ? 1 : 0;
             players.insertOne(newDocument(id, nick, nick, kills, deaths, blocks));
+            nicknameCache.put(uuid, nick);
             putCache(id, kills, deaths, blocks);
             maybeInvalidateLeaderboard(field);
             return;
@@ -232,7 +323,20 @@ public class PlayerDataManager {
     private void maybeInvalidateLeaderboard(String field) {
         if (!FIELD_BLOCKS.equals(field)) {
             leaderboardCache.invalidate();
+            refreshRegistrySnapshot();
         }
+    }
+
+    private static String resolveNickname(Document doc) {
+        String latest = doc.getString(FIELD_LATEST_NICK);
+        if (latest != null && !latest.isEmpty()) {
+            return latest;
+        }
+        String first = doc.getString(FIELD_FIRST_NICK);
+        if (first != null && !first.isEmpty()) {
+            return first;
+        }
+        return "Desconhecido";
     }
 
     private void putCache(String id, int kills, int deaths, int blocks) {
@@ -263,6 +367,8 @@ public class PlayerDataManager {
             statsCache.remove(uuid);
             return;
         }
+        String nick = resolveNickname(doc);
+        nicknameCache.put(uuid, nick);
         putCache(
                 uuid.toString(),
                 readNumber(doc.get(FIELD_KILLS)),
@@ -365,6 +471,10 @@ public class PlayerDataManager {
             return;
         }
         players.updateOne(Filters.eq("_id", id), Updates.set(FIELD_LATEST_NICK, nickname));
+        try {
+            nicknameCache.put(UUID.fromString(id), nickname);
+        } catch (IllegalArgumentException ignored) {
+        }
     }
 
     private void fetchStat(UUID uuid, String field, Consumer<Integer> callback) {

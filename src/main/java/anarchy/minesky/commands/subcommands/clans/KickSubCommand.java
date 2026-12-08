@@ -4,9 +4,11 @@ import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.core.api.feedback.FeedbackPriority;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static anarchy.minesky.commands.ClanCommand.sendError;
+import static anarchy.minesky.commands.ClanCommand.sendSuccess;
 
 public class KickSubCommand extends SubCommand {
 
@@ -47,19 +50,19 @@ public class KickSubCommand extends SubCommand {
     public void perform(Player player, String[] args) {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a um clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         ClanRoles playerRole = clan.getRole(player.getUniqueId());
 
         if (!ClanRoles.isLeadership(playerRole)) {
-            sendError(player, "&cApenas capitães ou superiores podem expulsar membros.");
+            sendError(player, ClanMessages.ERR_CAPTAINS_KICK);
             return;
         }
 
         if (args.length < 2 || args[1].isBlank()) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
@@ -82,24 +85,24 @@ public class KickSubCommand extends SubCommand {
 
         UUID targetUUID = target.getUniqueId();
         if (!clan.getMembers().containsKey(targetUUID)) {
-            sendError(player, "&cEste jogador não pertence ao seu clã.");
+            sendError(player, ClanMessages.ERR_TARGET_NOT_IN_CLAN);
             return;
         }
 
         if (targetUUID.equals(player.getUniqueId())) {
-            sendError(player, "&cVocê não pode expulsar a si mesmo. Use /clan sair.");
+            sendError(player, ClanMessages.ERR_CANNOT_KICK_SELF_CMD);
             return;
         }
 
         if (targetUUID.equals(clan.getLeader())) {
-            sendError(player, "&cVocê não pode expulsar o líder supremo do clã.");
+            sendError(player, ClanMessages.ERR_CANNOT_KICK_LEADER);
             return;
         }
 
         ClanRoles targetRole = clan.getRole(targetUUID);
 
         if (!playerRole.isHigherThan(targetRole)) {
-            sendError(player, "&cVocê só pode expulsar membros com cargo inferior ao seu.");
+            sendError(player, ClanMessages.ERR_CANNOT_KICK_HIGHER);
             return;
         }
 
@@ -107,11 +110,13 @@ public class KickSubCommand extends SubCommand {
 
         String name = target.getName() != null ? target.getName() : targetName;
         AnarchyClans.l.info("[CLÃS] " + player.getName() + " expulsou " + name + " do clã " + clan.getName());
-        ClanHandler.broadcastClanMessage(clan, "&f" + name + " &cfoi expulso do clã por &f" + player.getName() + "&c.");
-        FeedbackAPI.display(player, "&aVocê expulsou &f" + name + " &ado clã.");
+        ClanHandler.broadcastClanMessage(clan, ClanMessages.broadcast(ClanMessages.BC_KICKED,
+                "player", name, "actor", player.getName()));
+        sendSuccess(player, ClanMessages.format(ClanMessages.OK_KICKED_TARGET, "player", name));
         Player onlineTarget = target.getPlayer();
         if (onlineTarget != null && onlineTarget.isOnline()) {
-            FeedbackAPI.display(onlineTarget, "&cVocê foi expulso do clã &f" + clan.getName() + "&c.", FeedbackPriority.HIGH);
+            FeedbackAPI.display(onlineTarget, ClanMessages.format(ClanMessages.OK_KICKED_YOU, "clan", clan.getName()), FeedbackPriority.HIGH);
+            UiSoundsAPI.error(onlineTarget);
         }
     }
 }

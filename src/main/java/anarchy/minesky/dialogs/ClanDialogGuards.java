@@ -1,11 +1,9 @@
 package anarchy.minesky.dialogs;
 
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
-import anarchy.minesky.core.api.feedback.FeedbackPriority;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
-import anarchy.minesky.utils.Utils;
+import anarchy.minesky.messages.ClanMessages;
 import org.bukkit.entity.Player;
 
 import java.util.function.Predicate;
@@ -35,13 +33,13 @@ public final class ClanDialogGuards {
     }
 
     public static void denyCreateClan(Player player) {
-        player.sendMessage(Utils.c(sc(DANGER, "Sem permissão") + divider() + sc(MUTED, "Apenas VIP+ pode criar clãs.")));
+        notifyError(player, ClanMessages.ERR_VIP_CREATE);
     }
 
     public static Clan requireMember(Player player) {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
         if (clan == null) {
-            FeedbackAPI.display(player, "&cVocê não pertence mais a este clã.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_NOT_IN_CLAN_ANYMORE);
             return null;
         }
         return clan;
@@ -53,11 +51,11 @@ public final class ClanDialogGuards {
             return null;
         }
         if (expectedClanId != null && !clan.getId().equals(expectedClanId)) {
-            FeedbackAPI.display(player, "&cO contexto deste menu expirou.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_MENU_EXPIRED);
             return null;
         }
         if (ClanHandler.getClanByID(expectedClanId) == null) {
-            FeedbackAPI.display(player, "&cEste clã não existe mais.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_CLAN_GONE);
             return null;
         }
         return clan;
@@ -76,12 +74,12 @@ public final class ClanDialogGuards {
 
     public static boolean requireRole(Player player, Clan clan, Predicate<ClanRoles> allowed) {
         if (clan == null || !clan.getMembers().containsKey(player.getUniqueId())) {
-            FeedbackAPI.display(player, "&cVocê não pertence mais a este clã.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_NOT_IN_CLAN_ANYMORE);
             return false;
         }
         ClanRoles role = clan.getRole(player.getUniqueId());
         if (!allowed.test(role)) {
-            FeedbackAPI.display(player, "&cVocê não tem mais permissão para esta ação.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_NO_PERMISSION_ACTION);
             return false;
         }
         return true;

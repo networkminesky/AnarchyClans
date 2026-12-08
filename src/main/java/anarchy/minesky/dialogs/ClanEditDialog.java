@@ -4,15 +4,16 @@ import anarchy.minesky.config.Config;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.core.api.feedback.FeedbackPriority;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.data.MemberData;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.ClanSecurity;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import java.util.UUID;
@@ -25,12 +26,12 @@ public class ClanEditDialog {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
 
         if (clan == null) {
-            FeedbackAPI.display(player, "&cVocê não pertence a um clã.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         if (!ClanRoles.isLeaders(clan.getRole(player.getUniqueId()))) {
-            FeedbackAPI.display(player, "&cApenas líderes podem editar o clã.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_LEADERS_EDIT);
             return;
         }
 
@@ -39,36 +40,28 @@ public class ClanEditDialog {
         OfflinePlayer leader = Bukkit.getOfflinePlayer(clan.getLeader());
         String leaderName = leader.getName() != null ? leader.getName() : "Desconhecido";
         String description = clan.getDescription();
+        String descDisplay = description != null && !description.isBlank() ? description : "Nenhuma";
 
-        String line1 = sc(MUTED, "Tag ") + tagBracket(clan.getTag())
-                + pipe()
-                + sc(MUTED, "Líder ") + c(TEXT, leaderName);
-
-        String line2 = sc(MUTED, "Descrição: ");
-        if (description != null && !description.isBlank()) {
-            line2 += c(TEXT, description);
-        } else {
-            line2 += sc(MUTED, "Nenhuma");
-        }
-
-        String body = line1 + "\n" + line2;
+        String body = TEXT + "Tag: " + MUTED + Utils.getTag(clan.getTag()) + pipe()
+                + TEXT + "Líder: " + MUTED + leaderName + "\n"
+                + TEXT + "Descrição: " + MUTED + descDisplay;
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title(sc(TEXT, "Editar Clã ") + tagBracket(clan.getTag()))
+                .title(TITLE_SUB + "Editar clã")
                 .multiActionColumns(1);
         dialogBody(dialog, body);
 
-        dialog.button(wideButton("Alterar Tag", TEXT, p -> {
+        dialog.button(wideButton("Alterar tag", TEXT, p -> {
             if (ClanDialogGuards.requireLeader(p, clanId) != null) {
                 openTagDialog(p, clan);
             }
         }));
-        dialog.button(wideButton("Alterar Descrição", TEXT, p -> {
+        dialog.button(wideButton("Alterar descrição", TEXT, p -> {
             if (ClanDialogGuards.requireLeader(p, clanId) != null) {
                 openDescriptionDialog(p, clan);
             }
         }));
-        dialog.button(wideButton("Transferir Liderança", DANGER, p -> {
+        dialog.button(wideButton("Transferir liderança", DANGER, p -> {
             if (ClanDialogGuards.requireLeader(p, clanId) != null) {
                 openTransferLeaderDialog(p, clan);
             }
@@ -80,58 +73,50 @@ public class ClanEditDialog {
 
     private static void openTagDialog(Player player, Clan clan) {
         final String clanId = clan.getId();
-        String tagLabel = Config.TagLimit > 0
-                ? sc(TEXT, "Tag") + c(MUTED, " (") + sc(MUTED, "máx. ") + c(MUTED, String.valueOf(Config.TagLimit) + ")")
-                : sc(TEXT, "Tag");
-
-        String body = sc(MUTED, "Nova tag do clã.");
+        String tagHint = Config.TagLimit > 0 ? " (máx. " + Config.TagLimit + ")" : "";
 
         MineSkyDialog.Builder tagDialog = MineSkyDialog.builder()
-                .title(sc(TEXT, "Alterar Tag"))
+                .title(TITLE_SUB + "Alterar tag")
                 .multiActionColumns(1);
-        dialogBody(tagDialog, body);
-        tagDialog.textInput("tag", tagLabel, "Ex: ANA", clan.getTag())
+        dialogBody(tagDialog, MUTED + "Nova tag do clã");
+        tagDialog.textInput("clan_tag", "Tag" + tagHint, "Ex: SANC", Utils.getTag(clan.getTag()))
                 .button(confirmPositiveWide("Confirmar", (p, response) -> {
                     Clan current = ClanDialogGuards.requireLeader(p, clanId);
                     if (current == null) {
                         return;
                     }
                     if (!ClanSecurity.tryTagEdit(p.getUniqueId())) {
-                        FeedbackAPI.display(p, "&cAguarde antes de editar a tag novamente.", FeedbackPriority.HIGH);
+                        notifyError(p, ClanMessages.ERR_TAG_EDIT_COOLDOWN);
                         return;
                     }
 
                     String rawTag = ClanSecurity.stripFormatting(
-                            response.getText("tag") != null ? response.getText("tag").trim() : "");
+                            response.getText("clan_tag") != null ? response.getText("clan_tag").trim() : "");
 
                     if (rawTag.isEmpty()) {
-                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-                        FeedbackAPI.display(p, "&cDigite uma tag válida.", FeedbackPriority.HIGH);
+                        notifyError(p, ClanMessages.ERR_TAG_INVALID);
                         openTagDialog(p, current);
                         return;
                     }
 
                     if (!Utils.isValidTag(rawTag)) {
-                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-                        FeedbackAPI.display(p, "&cA tag pode ter no máximo &f" + Config.TagLimit + " &cletras.", FeedbackPriority.HIGH);
+                        notifyError(p, ClanMessages.format(ClanMessages.ERR_TAG_MAX, "limit", String.valueOf(Config.TagLimit)));
                         openTagDialog(p, current);
                         return;
                     }
 
                     String formattedTag = Utils.toSmallCaps(rawTag);
+                    String displayTag = Utils.getTag(formattedTag);
 
                     if (ClanHandler.doesClanTagExist(formattedTag, current.getId())) {
-                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-                        FeedbackAPI.display(p, "&cA tag &f" + formattedTag + " &cjá está em uso.", FeedbackPriority.HIGH);
+                        notifyError(p, ClanMessages.format(ClanMessages.ERR_TAG_IN_USE, "tag", displayTag));
                         openTagDialog(p, current);
                         return;
                     }
 
                     current.setTag(formattedTag);
                     ClanHandler.saveClanImmediately(current);
-
-                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1, 1);
-                    FeedbackAPI.display(p, "&aTag alterada para &f" + formattedTag + "&a!");
+                    notifySuccess(p, ClanMessages.format(ClanMessages.OK_TAG_CHANGED, "tag", displayTag));
                     open(p);
                 }));
         exitBack(tagDialog, ClanEditDialog::open);
@@ -143,20 +128,19 @@ public class ClanEditDialog {
         String currentDesc = clan.getDescription() != null ? clan.getDescription() : "";
 
         MineSkyDialog.Builder descDialog = MineSkyDialog.builder()
-                .title(sc(TEXT, "Alterar Descrição"))
+                .title(TITLE_SUB + "Alterar descrição")
                 .multiActionColumns(1);
-        dialogBody(descDialog, sc(MUTED, "Nova descrição do clã."));
-        descDialog.textInput("description", sc(TEXT, "Descrição"), "Ex: Clã competitivo", currentDesc)
+        dialogBody(descDialog, MUTED + "Nova descrição do clã");
+        descDialog.textInput("clan_desc", "Descrição", "Ex: Clã competitivo", currentDesc)
                 .button(confirmPositiveWide("Confirmar", (p, response) -> {
                     Clan current = ClanDialogGuards.requireLeader(p, clanId);
                     if (current == null) {
                         return;
                     }
-                    String desc = ClanSecurity.sanitizeDescription(response.getText("description"));
+                    String desc = ClanSecurity.sanitizeDescription(response.getText("clan_desc"));
                     current.setDescription(desc);
                     ClanHandler.saveClanImmediately(current);
-                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1, 1);
-                    FeedbackAPI.display(p, "&aDescrição do clã atualizada!");
+                    notifySuccess(p, ClanMessages.OK_DESC_UPDATED);
                     open(p);
                 }))
                 .button(confirmDangerWide("Remover", (p, response) -> {
@@ -166,8 +150,7 @@ public class ClanEditDialog {
                     }
                     current.setDescription(null);
                     ClanHandler.saveClanImmediately(current);
-                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1, 1);
-                    FeedbackAPI.display(p, "&aDescrição removida.");
+                    notifySuccess(p, ClanMessages.OK_DESC_REMOVED);
                     open(p);
                 }));
         exitBack(descDialog, ClanEditDialog::open);
@@ -177,30 +160,29 @@ public class ClanEditDialog {
     private static void openTransferLeaderDialog(Player player, Clan clan) {
         final String clanId = clan.getId();
         if (!clan.getLeader().equals(player.getUniqueId())) {
-            FeedbackAPI.display(player, "&cVocê não pode transferir a liderança.", FeedbackPriority.HIGH);
+            notifyError(player, ClanMessages.ERR_TRANSFER_NOT_LEADER);
             return;
         }
 
-        String body = sc(MUTED, "Nick do novo líder.")
-                + "\n" + sc(DANGER, "Esta ação não pode ser desfeita.");
+        String body = MUTED + "Nick do novo líder.\n" + DANGER + "Esta ação não pode ser desfeita.";
 
         MineSkyDialog.Builder transferDialog = MineSkyDialog.builder()
-                .title(sc(DANGER, "Transferir Liderança"))
+                .title(TITLE_SUB + "Transferir liderança")
                 .multiActionColumns(1);
         dialogBody(transferDialog, body);
-        transferDialog.textInput("target", sc(TEXT, "Membro"), "Nick do jogador", "")
+        transferDialog.textInput("new_leader", "Membro", "Nick do jogador", "")
                 .button(confirmDangerWide("Confirmar", (p, response) -> {
                     Clan current = ClanDialogGuards.requireLeader(p, clanId);
                     if (current == null) {
                         return;
                     }
 
-                    String targetName = response.getText("target") != null
-                            ? ClanSecurity.stripFormatting(response.getText("target").trim())
+                    String targetName = response.getText("new_leader") != null
+                            ? ClanSecurity.stripFormatting(response.getText("new_leader").trim())
                             : "";
 
                     if (targetName.isEmpty()) {
-                        FeedbackAPI.display(p, "&cDigite o nome de um jogador.", FeedbackPriority.HIGH);
+                        notifyError(p, ClanMessages.ERR_PLAYER_NAME_REQUIRED);
                         openTransferLeaderDialog(p, current);
                         return;
                     }
@@ -209,8 +191,7 @@ public class ClanEditDialog {
                     OfflinePlayer target = targetOnline != null ? targetOnline : Bukkit.getOfflinePlayer(targetName);
 
                     if (!target.hasPlayedBefore() && !target.isOnline()) {
-                        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-                        FeedbackAPI.display(p, "&cJogador não encontrado no servidor.", FeedbackPriority.HIGH);
+                        notifyError(p, ClanMessages.ERR_PLAYER_OFFLINE);
                         openTransferLeaderDialog(p, current);
                         return;
                     }
@@ -221,20 +202,19 @@ public class ClanEditDialog {
                         UUID oldLeaderUuid = current.getLeader();
 
                         if (newLeaderUuid.equals(oldLeaderUuid)) {
-                            FeedbackAPI.display(p, "&cVocê já é o líder do clã.", FeedbackPriority.HIGH);
+                            notifyError(p, ClanMessages.ERR_ALREADY_LEADER);
                             return;
                         }
 
                         if (!ClanRoles.isLeaders(current.getRole(oldLeaderUuid))
                                 || !oldLeaderUuid.equals(p.getUniqueId())) {
-                            FeedbackAPI.display(p, "&cVocê não é mais o líder do clã.", FeedbackPriority.HIGH);
+                            notifyError(p, ClanMessages.ERR_NOT_LEADER_ANYMORE);
                             return;
                         }
 
                         MemberData newLeaderData = current.getMemberData(newLeaderUuid);
                         if (newLeaderData == null) {
-                            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-                            FeedbackAPI.display(p, "&cEste jogador não pertence ao seu clã.", FeedbackPriority.HIGH);
+                            notifyError(p, ClanMessages.ERR_TARGET_NOT_IN_CLAN);
                             openTransferLeaderDialog(p, current);
                             return;
                         }
@@ -250,14 +230,13 @@ public class ClanEditDialog {
                     }
 
                     ClanHandler.saveClanImmediately(current);
-
-                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1, 1);
-                    FeedbackAPI.display(p, "&aLiderança transferida para &f" + target.getName() + "&a!");
-
-                    ClanHandler.broadcastClanMessage(current, "&f" + target.getName() + " assumiu a liderança do clã.");
+                    notifySuccess(p, ClanMessages.format(ClanMessages.OK_LEADERSHIP_TRANSFERRED, "player", target.getName()));
+                    ClanHandler.broadcastClanMessage(current, ClanMessages.broadcast(ClanMessages.BC_LEADERSHIP, "player", target.getName()));
                     if (targetOnline != null && targetOnline.isOnline()) {
-                        FeedbackAPI.display(targetOnline, "&aVocê foi promovido a líder do clã!");
+                        FeedbackAPI.display(targetOnline, ClanMessages.OK_PROMOTED_LEADER, FeedbackPriority.NORMAL);
+                        UiSoundsAPI.success(targetOnline);
                     }
+                    runOnPlayer(p, () -> open(p));
                 }));
         exitBack(transferDialog, ClanEditDialog::open);
         transferDialog.show(player);

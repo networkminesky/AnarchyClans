@@ -4,18 +4,20 @@ import anarchy.minesky.core.api.dialogapi.DialogButton;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class ClanListDialog {
 
-    private static final int CLANS_PER_PAGE = 5;
+    private static final int CLANS_PER_PAGE = 8;
 
     public static void open(Player player) {
         open(player, 1);
@@ -27,10 +29,12 @@ public class ClanListDialog {
 
         if (clans.isEmpty()) {
             MineSkyDialog.Builder empty = MineSkyDialog.builder()
-                    .title(sc(TEXT, "Clãs"))
-                    .multiActionColumns(2);
-            dialogBody(empty, sc(MUTED, "Nenhum clã registrado.") + "\n" + sc(MUTED, "Seja o primeiro a fundar um."));
-            empty.button(button("Fundar Clã", POSITIVE, ClanCreateDialog::open));
+                    .title(TITLE_SUB + "Clãs")
+                    .multiActionColumns(1);
+            dialogBody(empty, MUTED + "Nenhum clã registrado.\n" + MUTED + "Seja o primeiro a criar um.");
+            if (ClanDialogGuards.canCreateClan(player)) {
+                empty.button(button("Criar clã", POSITIVE, ClanCreateDialog::open));
+            }
             exitBack(empty, ClanDialog::open);
             empty.show(player);
             return;
@@ -43,36 +47,20 @@ public class ClanListDialog {
         int start = (currentPage - 1) * CLANS_PER_PAGE;
         int end = Math.min(start + CLANS_PER_PAGE, totalClans);
 
-        String body = sc(MUTED, "Clãs")
-                + c(DIVIDER, " • ")
-                + c(TEXT, String.valueOf(totalClans) + " ")
-                + sc(MUTED, "no total")
-                + "\n"
-                + sc(MUTED, "Toque para inspecionar");
+        String body = TEXT + "Total: " + POSITIVE + totalClans + pipe() + MUTED + "Toque para inspecionar";
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
                 .title(pageTitle("Clãs", currentPage, totalPages))
-                .multiActionColumns(2);
+                .multiActionColumns(1);
         dialogBody(dialog, body);
 
         for (int i = start; i < end; i++) {
             Clan c = clans.get(i);
-            OfflinePlayer leader = Bukkit.getOfflinePlayer(c.getLeader());
-            String leaderName = leader.getName() != null ? leader.getName() : "Desconhecido";
-
-            String label = c(TEXT, c.getName() + " ")
-                    + tagBracket(c.getTag())
-                    + c(MUTED, " • " + membersCount(c));
-
-            String tooltip = c(TEXT, c.getName() + " ") + tagBracket(c.getTag())
-                    + "\n" + sc(MUTED, "Nível: ") + c(POSITIVE, String.valueOf(c.getLevel()))
-                    + "\n" + sc(MUTED, "Líder: ") + c(TEXT, leaderName)
-                    + "\n" + sc(MUTED, "Membros: ") + c(TEXT, membersCount(c))
-                    + "\n" + sc(ACCENT, "Clique para inspecionar");
+            String label = TEXT + c.getName() + " " + tagBracket(c.getTag())
+                    + " " + MUTED + "(" + membersCount(c) + ")";
 
             dialog.button(DialogButton.builder()
                     .label(label)
-                    .tooltip(tooltip)
                     .width(BUTTON_WIDTH)
                     .onClick(p -> openClanView(p, c, currentPage))
                     .build());
@@ -92,29 +80,34 @@ public class ClanListDialog {
     public static void openClanView(Player player, Clan clan, int returnPage) {
         OfflinePlayer leader = Bukkit.getOfflinePlayer(clan.getLeader());
         String leaderName = leader.getName() != null ? leader.getName() : "Desconhecido";
-        String description = clan.getDescription() != null && !clan.getDescription().isBlank()
-                ? clan.getDescription()
-                : null;
 
-        String line1 = c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag())
-                + divider()
-                + sc(POSITIVE, "Nível ") + c(POSITIVE, String.valueOf(clan.getLevel()));
-
-        String line2 = sc(MUTED, "Líder ") + c(TEXT, leaderName)
-                + pipe()
-                + sc(MUTED, "Membros ") + c(TEXT, membersCount(clan));
-
-        String line3 = sc(MUTED, "Aliados ") + c(ACCENT, String.valueOf(clan.getAllies().size()))
-                + pipe()
-                + sc(MUTED, "Rivais ") + c(DANGER, String.valueOf(clan.getRivals().size()));
-
-        String body = line1 + "\n" + line2 + "\n" + line3;
-        if (description != null) {
-            body += "\n" + sc(MUTED, "Descrição: ") + c(TEXT, description);
+        String allies = clan.getAllies().stream()
+                .map(ClanHandler::getClanByID)
+                .filter(c -> c != null)
+                .map(c -> Utils.getTag(c.getTag()))
+                .collect(Collectors.joining(", "));
+        if (allies.isEmpty()) {
+            allies = "Nenhum";
         }
 
+        String rivals = clan.getRivals().stream()
+                .map(ClanHandler::getClanByID)
+                .filter(c -> c != null)
+                .map(c -> Utils.getTag(c.getTag()))
+                .collect(Collectors.joining(", "));
+        if (rivals.isEmpty()) {
+            rivals = "Nenhum";
+        }
+
+        String body = TEXT + "Tag: " + MUTED + Utils.getTag(clan.getTag()) + "\n"
+                + TEXT + "Líder: " + MUTED + leaderName + "\n"
+                + TEXT + "Membros: " + MUTED + membersCount(clan) + "\n"
+                + TEXT + "Aliados: " + MUTED + allies + "\n"
+                + TEXT + "Rivais: " + MUTED + rivals;
+
         MineSkyDialog.Builder view = MineSkyDialog.builder()
-                .title(sc(TEXT, "Clã ") + tagBracket(clan.getTag()));
+                .title(TITLE_SUB + clan.getName())
+                .multiActionColumns(1);
         dialogBody(view, body);
         exitBack(view, p -> open(p, returnPage));
         view.show(player);

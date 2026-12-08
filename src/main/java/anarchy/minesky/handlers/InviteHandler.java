@@ -4,7 +4,9 @@ import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.config.Config;
 import anarchy.minesky.core.api.dialogapi.DialogAPI;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
+import anarchy.minesky.core.api.sounds.UiSoundsAPI;
 import anarchy.minesky.data.Clan;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 
 import static anarchy.minesky.dialogs.ClanDialogTheme.*;
@@ -13,8 +15,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.bukkit.Bukkit;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
@@ -81,7 +81,7 @@ public class InviteHandler {
         ScheduledTask task = invited.getScheduler().runAtFixedRate(plugin, scheduledTask -> {
             if (!invited.isOnline() || minutes.get() >= Config.InviteDuration) {
                 ClanHandler.broadcastClanMessage(clan,
-                        "&cO convite enviado para &f" + invited.getName() + " &cexpirou.");
+                        ClanMessages.broadcast(ClanMessages.BC_INVITE_EXPIRED, "player", invited.getName()));
                 removeInvite(invited.getUniqueId());
                 scheduledTask.cancel();
                 return;
@@ -96,29 +96,30 @@ public class InviteHandler {
 
     private void sendInviteNotification(Player invited, Clan clan) {
         String cleanTag = Utils.getTag(clan.getTag());
-        String text = "&7Você recebeu um convite para ingressar no clã &f" + clan.getName() + " &8[" + cleanTag + "&8]&7.";
+        String text = ClanMessages.format(ClanMessages.NOTIFY_INVITE,
+                "clan", ClanMessages.clanLabel(clan.getName(), cleanTag));
 
-        invited.playSound(invited.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
+        UiSoundsAPI.tell(invited);
 
         if (isBedrock(invited)) {
-            String body = sc(MUTED, "Convite para ")
-                    + c(TEXT, clan.getName() + " ") + tagBracket(cleanTag);
+            String body = TEXT + "Clã: " + MUTED + clan.getName() + " " + tagBracket(cleanTag) + "\n"
+                    + MUTED + "Deseja aceitar o convite?";
             MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                    .title(sc(TEXT, "Convite de Clã"))
-                    .multiActionColumns(2);
+                    .title(TITLE_SUB + "Convite de clã")
+                    .multiActionColumns(1);
             dialogBody(dialog, body);
             dialog.button(confirmPositive("Aceitar", p -> p.performCommand("clan aceitar")));
-            dialog.cancelButton(sc(DANGER, "Recusar"), p -> p.performCommand("clan rejeitar"));
+            dialog.button(confirmDanger("Recusar", p -> p.performCommand("clan rejeitar")));
             dialog.show(invited);
             return;
         }
 
-        invited.sendMessage(Utils.c("\n&e✉ " + text));
+        invited.sendMessage(Utils.c(text));
 
-        Component accept = createOption("&a[Aceitar]", "&aClique para aceitar o convite", "/clan aceitar");
-        Component reject = createOption("&c[Recusar]", "&cClique para recusar o convite", "/clan rejeitar");
+        Component accept = createOption(ClanMessages.NOTIFY_ACCEPT, ClanMessages.NOTIFY_ACCEPT_INVITE_HOVER, "/clan aceitar");
+        Component reject = createOption(ClanMessages.NOTIFY_REJECT, ClanMessages.NOTIFY_REJECT_INVITE_HOVER, "/clan rejeitar");
 
-        Component options = LegacyComponentSerializer.legacySection().deserialize(Utils.c("&7Resposta: "))
+        Component options = LegacyComponentSerializer.legacySection().deserialize(Utils.c(ClanMessages.NOTIFY_RESPONSE))
                 .append(accept)
                 .append(Component.text(" "))
                 .append(reject)
@@ -132,7 +133,6 @@ public class InviteHandler {
                 .hoverEvent(HoverEvent.showText(LegacyComponentSerializer.legacySection().deserialize(Utils.c(hoverText))))
                 .clickEvent(ClickEvent.runCommand(command));
     }
-
 
     private boolean isBedrock(Player player) {
         DialogAPI api = DialogAPI.get();

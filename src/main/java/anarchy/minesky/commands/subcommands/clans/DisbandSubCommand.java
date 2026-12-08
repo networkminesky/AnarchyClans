@@ -3,20 +3,19 @@ package anarchy.minesky.commands.subcommands.clans;
 import anarchy.minesky.AnarchyClans;
 import anarchy.minesky.commands.subcommands.SubCommand;
 import anarchy.minesky.core.api.dialogapi.MineSkyDialog;
-
-import static anarchy.minesky.dialogs.ClanDialogTheme.*;
-import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 
 import static anarchy.minesky.commands.ClanCommand.sendError;
+import static anarchy.minesky.commands.ClanCommand.sendSuccess;
+import static anarchy.minesky.dialogs.ClanDialogTheme.*;
 
 public class DisbandSubCommand extends SubCommand {
 
@@ -50,50 +49,44 @@ public class DisbandSubCommand extends SubCommand {
         Clan clan = ClanHandler.getClanByPlayer(player.getUniqueId());
 
         if (clan == null) {
-            sendError(player, "&cVocê não pertence a nenhum clã.");
+            sendError(player, ClanMessages.ERR_NOT_IN_CLAN);
             return;
         }
 
         if (clan.getRole(player.getUniqueId()) != ClanRoles.LEADER) {
-            sendError(player, "&cApenas o líder supremo pode desbandar o clã.");
+            sendError(player, ClanMessages.ERR_LEADERS_DISBAND);
             return;
         }
-
-//        var warHandler = AnarchyClans.getInstance().getWarHandler();
-//        if (warHandler != null && (warHandler.isClanInActiveWar(clan.getId()) || warHandler.isClanInWarOrPending(clan.getId()))) {
-//            sendError(player, "&cSeu clã está em guerra e não pode ser dissolvido no momento.");
-//            return;
-//        }
 
         openConfirmDialog(player, clan);
     }
 
     private void openConfirmDialog(Player player, Clan clan) {
-        String body = sc(MUTED, "Dissolver ")
-                + c(TEXT, clan.getName() + " ") + tagBracket(clan.getTag())
-                + "\n" + sc(DANGER, "Ação permanente e irreversível.");
+        String body = MUTED + "Desfazer " + TEXT + clan.getName() + " " + tagBracket(clan.getTag()) + "\n"
+                + DANGER + "Ação permanente e irreversível.";
 
         MineSkyDialog.Builder dialog = MineSkyDialog.builder()
-                .title(sc(DANGER, "Dissolver Clã"));
+                .title(TITLE_SUB + "Desfazer clã")
+                .multiActionColumns(1);
         dialogBody(dialog, body);
         dialog.button(confirmDanger("Confirmar", p -> handleDisband(p, clan)));
-        dialog.cancelButton(sc(MUTED, "Cancelar"), p -> p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f));
+        dialog.cancelButton(MUTED + "Cancelar", p -> {});
         dialog.show(player);
     }
 
     private void handleDisband(Player player, Clan clan) {
         if (!clan.getLeader().equals(player.getUniqueId())) {
-            sendError(player, "&cVocê não tem mais permissão para dissolver este clã.");
+            sendError(player, ClanMessages.ERR_DISBAND_PERMISSION);
             return;
         }
 
         String clanName = clan.getName();
-        String clanTag = clan.getTag();
+        String displayTag = Utils.getTag(clan.getTag());
 
         ClanHandler.deleteClan(clan.getId());
         AnarchyClans.l.info("[CLÃS] " + player.getName() + " dissolveu o clã " + clanName);
-        Bukkit.broadcastMessage(Utils.c("&7O clã &f" + clanName + " &8[" + clanTag + "&8] &cfoi dissolvido pelo seu líder."));
-        FeedbackAPI.display(player, "&aO clã foi dissolvido com sucesso.");
-        player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_DESTROY, 1f, 1f);
+        Bukkit.broadcastMessage(Utils.c(ClanMessages.format(ClanMessages.GLOBAL_CLAN_DISBANDED,
+                "clan", ClanMessages.clanLabel(clanName, displayTag))));
+        sendSuccess(player, ClanMessages.OK_DISBANDED);
     }
 }

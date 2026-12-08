@@ -6,6 +6,7 @@ import anarchy.minesky.core.api.feedback.FeedbackAPI;
 import anarchy.minesky.data.Clan;
 import anarchy.minesky.enums.ClanRoles;
 import anarchy.minesky.handlers.ClanHandler;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -46,7 +47,7 @@ public class ForceJoinSubCommand extends SubCommand {
     @Override
     public void perform(Player player, String[] args) {
         if (args.length < 2) {
-            sendError(player, "&cUso: " + getUsage());
+            sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
             return;
         }
 
@@ -56,7 +57,7 @@ public class ForceJoinSubCommand extends SubCommand {
 
         Clan clan = ClanHandler.getClanByTag(tag);
         if (clan == null) {
-            sendError(player, "&cClã com a tag '" + tag + "' não encontrado.");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", tag));
             return;
         }
 
@@ -64,7 +65,7 @@ public class ForceJoinSubCommand extends SubCommand {
         OfflinePlayer target = targetOnline != null ? targetOnline : Bukkit.getOfflinePlayer(targetNick);
 
         if (!target.hasPlayedBefore() && !target.isOnline()) {
-            sendError(player, "&cJogador '" + targetNick + "' não encontrado.");
+            sendError(player, ClanMessages.format(ClanMessages.ERR_PLAYER_NOT_FOUND, "player", targetNick));
             return;
         }
 
@@ -72,7 +73,7 @@ public class ForceJoinSubCommand extends SubCommand {
         String targetName = target.getName() != null ? target.getName() : targetNick;
 
         if (clan.getMembers().containsKey(targetUUID)) {
-            sendError(player, "&cO jogador " + targetName + " já está no clã " + clan.getName() + ".");
+            sendError(player, ClanMessages.ERR_TARGET_IN_CLAN);
             return;
         }
 
@@ -80,12 +81,12 @@ public class ForceJoinSubCommand extends SubCommand {
         if (oldClan != null) {
             oldClan.removeMember(targetUUID);
             ClanHandler.saveClan(oldClan);
-            FeedbackAPI.display(player, "&7Removido do clã anterior &f" + oldClan.getName() + "&7.");
+            FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_FORCE_JOIN_REMOVED, "clan", oldClan.getName()));
         }
 
         ClanRoles newRole = ClanRoles.getRole(roleArg);
         if (newRole == null || newRole == ClanRoles.LEADER) {
-            sendError(player, "&cCargo inválido. Use: Sub-Líder, Capitão, Recrutador, Leal, Membro ou Recruta.");
+            sendError(player, ClanMessages.ERR_ROLE_INVALID);
             return;
         }
 
@@ -101,12 +102,16 @@ public class ForceJoinSubCommand extends SubCommand {
         String roleLabel = newRole.getLabel();
         AnarchyClans.l.info("[ADMIN] " + player.getName() + " forçou a entrada de " + targetName + " no clã " + clan.getName() + " como " + roleLabel);
 
-        Bukkit.broadcastMessage(Utils.c("&7" + targetName + " entrou para o clã &f" + clan.getName() + " &8[" + clan.getTag() + "&8]"));
+        Bukkit.broadcastMessage(Utils.c(ClanMessages.format(ClanMessages.GLOBAL_FORCE_JOIN,
+                "player", targetName,
+                "clan", ClanMessages.clanLabel(clan.getName(), clan.getTag()))));
 
-        FeedbackAPI.display(player, "&aVocê adicionou &f" + targetName + " &ano clã &f" + clan.getName() + " &acomo &f" + roleLabel + "&a.");
+        FeedbackAPI.display(player, ClanMessages.format(ClanMessages.ADMIN_FORCE_JOIN,
+                "player", targetName, "clan", clan.getName(), "role", roleLabel));
 
         if (targetOnline != null && targetOnline.isOnline()) {
-            FeedbackAPI.display(targetOnline, "&aVocê foi adicionado ao clã &f" + clan.getName() + " &acomo &f" + roleLabel + "&a.");
+            FeedbackAPI.display(targetOnline, ClanMessages.format(ClanMessages.ADMIN_FORCE_JOIN_TARGET,
+                    "clan", clan.getName(), "role", roleLabel));
         }
     }
 }

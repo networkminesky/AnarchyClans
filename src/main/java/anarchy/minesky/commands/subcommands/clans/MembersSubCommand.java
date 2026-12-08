@@ -5,7 +5,7 @@ import anarchy.minesky.data.Clan;
 import anarchy.minesky.data.MemberData;
 import anarchy.minesky.handlers.ClanHandler;
 import anarchy.minesky.hooks.AnarchyVanishHook;
-import anarchy.minesky.plugin.AnarchyVanish;
+import anarchy.minesky.messages.ClanMessages;
 import anarchy.minesky.utils.Utils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -49,18 +49,19 @@ public class MembersSubCommand extends SubCommand {
         if (args.length > 1 && args[1] != null) {
             clan = ClanHandler.getClanByTag(args[1]);
             if (clan == null) {
-                sendError(player, "&cClã com a tag '" + args[1] + "' não foi encontrado.");
+                sendError(player, ClanMessages.format(ClanMessages.ERR_CLAN_TAG_NOT_FOUND, "tag", args[1]));
                 return;
             }
         } else {
             clan = ClanHandler.getClanByPlayer(player.getUniqueId());
             if (clan == null) {
-                sendError(player, "&cVocê não pertence a um clã. Use: /clan membros <tag>");
+                sendError(player, ClanMessages.format(ClanMessages.ERR_USAGE, "usage", getUsage()));
                 return;
             }
         }
 
-        player.sendMessage(Utils.c("&7Membros de &f" + clan.getName() + " &8[" + clan.getTag() + "&8]&7:"));
+        player.sendMessage(Utils.c(ClanMessages.format(ClanMessages.LIST_MEMBERS_HEADER,
+                "clan", ClanMessages.clanLabel(clan.getName(), clan.getTag()))));
 
         List<Map.Entry<UUID, MemberData>> memberList = new ArrayList<>(clan.getMembers().entrySet());
         memberList.sort(Comparator.comparingInt(e -> e.getValue().getRole().ordinal()));
@@ -81,7 +82,11 @@ public class MembersSubCommand extends SubCommand {
             String name = op.getName() != null ? op.getName() : "Desconhecido";
             String roleName = data.getRole().getLabel();
 
-            player.sendMessage(Utils.c(" &7" + (index++) + ". " + statusDot + " &f" + name + " &8- &7" + roleName));
+            player.sendMessage(Utils.c(ClanMessages.format(ClanMessages.LIST_MEMBER_ENTRY,
+                    "index", String.valueOf(index++),
+                    "status", statusDot,
+                    "player", name,
+                    "role", roleName)));
         }
     }
 }
