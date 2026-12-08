@@ -216,7 +216,7 @@ public final class ClanMessages {
     public static final String OK_SPY_OFF = "&cModo espião desativado.";
 
     // --- Broadcasts (clã) ---
-    public static final String BC_PREFIX = "&8» ";
+    public static final String BC_PREFIX = "&8* ";
     public static final String BC_PROMOTED = "&f{player} &afoi promovido a &f{role} &apor &f{actor}&a.";
     public static final String BC_DEMOTED = "&f{player} &cfoi rebaixado para &f{role} &cpor &f{actor}&c.";
     public static final String BC_KICKED = "&f{player} &cfoi expulso do clã por &f{actor}&c.";
